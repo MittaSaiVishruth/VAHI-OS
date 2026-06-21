@@ -1,0 +1,271 @@
+import sqlite3
+import json
+import os
+from datetime import datetime
+from backend.config import DATABASE_PATH
+
+def get_db_connection():
+    conn = sqlite3.connect(DATABASE_PATH)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+def init_db():
+    """Initializes the database schema if tables do not exist."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    
+    # 1. User Profile Table
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS user_profile (
+        key TEXT PRIMARY KEY,
+        value TEXT
+    )
+    """)
+    
+    # 2. Tasks Table
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS tasks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        subject TEXT,
+        due_date TEXT,
+        completed INTEGER DEFAULT 0,
+        priority TEXT DEFAULT 'P2',
+        estimated_hours REAL DEFAULT 1.0
+    )
+    """)
+    
+    # 3. Schedule Sessions Table
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS schedules (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        task_id INTEGER,
+        title TEXT NOT NULL,
+        start_time TEXT NOT NULL,
+        end_time TEXT NOT NULL,
+        is_study_session INTEGER DEFAULT 1,
+        FOREIGN KEY(task_id) REFERENCES tasks(id) ON DELETE SET NULL
+    )
+    """)
+    
+    # 4. Telemetry Logs Table (Agent Observatory)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS telemetry_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        timestamp TEXT NOT NULL,
+        session_id TEXT NOT NULL,
+        agent_name TEXT NOT NULL,
+        action TEXT NOT NULL,
+        input_data TEXT,
+        output_data TEXT,
+        tokens_used INTEGER DEFAULT 0,
+        latency_ms INTEGER DEFAULT 0,
+        error_message TEXT
+    )
+    """)
+    
+    # 5. Evaluation Logs Table
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS evaluation_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        telemetry_log_id INTEGER,
+        accuracy REAL,
+        hallucination_rate REAL,
+        tool_success_rate REAL,
+        notes TEXT,
+        FOREIGN KEY(telemetry_log_id) REFERENCES telemetry_logs(id) ON DELETE CASCADE
+    )
+    """)
+    
+    # Seed default user profile if empty
+    cursor.execute("SELECT COUNT(*) FROM user_profile")
+    if cursor.fetchone()[0] == 0:
+        default_profile = {
+            "name": "Alex",
+            "age": 20,
+            "major": "Computer Science",
+            "skills": json.dumps(["Python", "Java", "Data Structures"]),
+            "courses": json.dumps(["Algorithms & Data Structures", "Introduction to Statistics", "Software Engineering"]),
+            "interests": json.dumps(["Hackathons", "Machine Learning", "App Development"]),
+            "learning_style": "Visual, coding-heavy"
+        }
+        for k, v in default_profile.items():
+            cursor.execute("INSERT OR REPLACE INTO user_profile (key, value) VALUES (?, ?)", (k, str(v)))
+            
+    conn.commit()
+    conn.close()
+    print("[Database] Schema initialized successfully.")
+
+# Helper Functions for User Profile
+def get_user_profile():
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT key, value FROM user_profile")
+    rows = cursor.fetchall()
+    conn.close()
+    
+    profile = {}
+    for row in rows:
+        val = row['value']
+        # Try loading json arrays
+        if val.startswith('[') or val.startswith('{'):
+            try:
+                profile[row['key']] = json.loads(val)
+                continue
+            except:
+                pass
+        profile[row['key']] = val
+    return profile
+
+def update_user_profile(key, value):
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    if isinstance(value, (list, dict)):
+        value = json.dumps(value)
+    cursor.execute("INSERT OR REPLACE INTO user_profile (key, value) VALUES (?, ?)", (key, str(value)))
+    conn.commit()
+    conn.close()
+
+# Helper Functions for Tasks
+def add_task(title, subject=None, due_date=None, priority='P2', estimated_hours=1.0):
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        "INSERT INTO tasks (title, subject, due_date, priority, estimated_hours) VALUES (?, ?, ?, ?, ?)",
+        (title, subject, due_date, priority, estimated_hours)
+    )
+    task_id = cursor.lastrowid
+    conn.commit()
+    conn.close()
+    return task_id
+
+def get_tasks(completed=None):
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    if completed is not None:
+        cursor.execute("SELECT * FROM tasks WHERE completed = ?", (1 if completed else 0,))
+    else:
+        cursor.execute("SELECT * FROM tasks")
+    rows = [dict(row) for row in cursor.fetchall()]
+    conn.close()
+    return rows
+
+def update_task_completion(task_id, completed=True):
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("UPDATE tasks SET completed = ? WHERE id = ?", (1 if completed else 0, task_id))
+    conn.commit()
+    conn.close()
+
+# Helper Functions for Schedule
+def add_schedule(title, start_time, end_time, task_id=None, is_study_session=1):
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        "INSERT INTO schedules (task_id, title, start_time, end_time, is_study_session) VALUES (?, ?, ?, ?, ?)",
+        (task_id, title, start_time, end_time, is_study_session)
+    )
+    sched_id = cursor.lastrowid
+    conn.commit()
+    conn.close()
+    return sched_id
+
+def get_schedules():
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM schedules ORDER BY start_time ASC")
+    rows = [dict(row) for row in cursor.fetchall()]
+    conn.close()
+    return rows
+
+# Helper Functions for Telemetry & Observability
+def log_telemetry(session_id, agent_name, action, input_data=None, output_data=None, tokens_used=0, latency_ms=0, error_message=None):
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    timestamp = datetime.now().isoformat()
+    cursor.execute(
+        """
+        INSERT INTO telemetry_logs (timestamp, session_id, agent_name, action, input_data, output_data, tokens_used, latency_ms, error_message)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            timestamp, 
+            session_id, 
+            agent_name, 
+            action, 
+            json.dumps(input_data) if input_data else None,
+            json.dumps(output_data) if output_data else None,
+            tokens_used,
+            latency_ms,
+            error_message
+        )
+    )
+    log_id = cursor.lastrowid
+    conn.commit()
+    conn.close()
+    
+    # Trigger a real-time event notice if possible (will handle SSE in FastAPI)
+    return log_id
+
+def get_telemetry(limit=100):
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM telemetry_logs ORDER BY id DESC LIMIT ?", (limit,))
+    rows = []
+    for r in cursor.fetchall():
+        row_dict = dict(r)
+        # Parse json fields
+        try:
+            if row_dict['input_data']:
+                row_dict['input_data'] = json.loads(row_dict['input_data'])
+        except:
+            pass
+        try:
+            if row_dict['output_data']:
+                row_dict['output_data'] = json.loads(row_dict['output_data'])
+        except:
+            pass
+        rows.append(row_dict)
+    conn.close()
+    return rows
+
+def log_evaluation(telemetry_log_id, accuracy, hallucination_rate, tool_success_rate, notes=None):
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        INSERT INTO evaluation_logs (telemetry_log_id, accuracy, hallucination_rate, tool_success_rate, notes)
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        (telemetry_log_id, accuracy, hallucination_rate, tool_success_rate, notes)
+    )
+    eval_id = cursor.lastrowid
+    conn.commit()
+    conn.close()
+    return eval_id
+
+def get_evaluation_logs(limit=50):
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        SELECT el.*, tl.agent_name, tl.action, tl.timestamp 
+        FROM evaluation_logs el 
+        JOIN telemetry_logs tl ON el.telemetry_log_id = tl.id 
+        ORDER BY el.id DESC LIMIT ?
+        """,
+        (limit,)
+    )
+    rows = [dict(row) for row in cursor.fetchall()]
+    conn.close()
+    return rows
+
+# Initialize DB when imported or run
+if __name__ == "__main__":
+    init_db()
+else:
+    # Ensure db path dir exists
+    db_dir = os.path.dirname(DATABASE_PATH)
+    if db_dir and not os.path.exists(db_dir):
+        os.makedirs(db_dir, exist_ok=True)
+    init_db()
