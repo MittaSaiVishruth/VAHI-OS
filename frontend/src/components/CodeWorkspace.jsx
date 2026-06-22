@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 
 export default function CodeWorkspace({ backendUrl }) {
   const [code, setCode] = useState("# Write your Python code here...\n\nprint('Hello VAHI OS!')\n");

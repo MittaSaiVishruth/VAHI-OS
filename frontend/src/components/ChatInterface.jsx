@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 
 export default function ChatInterface({ activeSessionId, onNewResponse, onProfileUpdated, backendUrl }) {
   const [messages, setMessages] = useState([
@@ -148,6 +148,7 @@ export default function ChatInterface({ activeSessionId, onNewResponse, onProfil
         onProfileUpdated();
       }
     } catch (err) {
+      console.error("Resume upload error:", err);
       setUploadStatus("Failed to parse resume PDF. Ensure the file is not corrupted.");
     } finally {
       setIsUploading(false);

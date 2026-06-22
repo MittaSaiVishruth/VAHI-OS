@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import ChatInterface from "./components/ChatInterface";
 import RelaxMode from "./components/RelaxMode";
 import ObservatoryDashboard from "./components/ObservatoryDashboard";
@@ -9,7 +9,7 @@ const BACKEND_URL = "http://localhost:8000";
 
 export default function App() {
   const [activeTab, setActiveTab] = useState("chat"); // 'chat' | 'observatory' | 'relax'
-  const [activeSessionId, setActiveSessionId] = useState("");
+  const [activeSessionId] = useState(() => "vahi_session_" + Math.random().toString(36).substring(2, 9));
   const [lastTrace, setLastTrace] = useState(null);
   const [playlistInfo, setPlaylistInfo] = useState(null);
 
@@ -20,12 +20,6 @@ export default function App() {
     skills: ["Python", "Java"],
     courses: ["Algorithms", "Software Engineering"]
   });
-
-  // Initialize session and fetch student profile
-  useEffect(() => {
-    setActiveSessionId("vahi_session_" + Math.random().toString(36).substring(2, 9));
-    fetchProfile();
-  }, []);
 
   const fetchProfile = async () => {
     try {
@@ -38,6 +32,12 @@ export default function App() {
       console.error("Fetch profile error:", err);
     }
   };
+
+  // Initialize session and fetch student profile
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    fetchProfile();
+  }, []);
 
   const handleNewChatResponse = (responseData) => {
     // Save execution trace

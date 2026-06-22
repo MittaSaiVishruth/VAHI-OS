@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 
 export default function ObservatoryDashboard({ backendUrl }) {
   const [logs, setLogs] = useState([]);
@@ -10,59 +10,7 @@ export default function ObservatoryDashboard({ backendUrl }) {
     errorCount: 0
   });
 
-  // Fetch initial logs and configure SSE Stream
-  useEffect(() => {
-    fetchLogs();
-    fetchEvaluations();
-
-    // Setup Server-Sent Events for Live Telemetry
-    const sse = new EventSource(`${backendUrl}/api/stream`);
-    
-    sse.onmessage = (event) => {
-      try {
-        const newLog = JSON.parse(event.data);
-        setLogs((prev) => {
-          // Prepend new log
-          const updated = [newLog, ...prev];
-          calculateMetrics(updated);
-          return updated;
-        });
-      } catch (err) {
-        console.error("SSE parse error:", err);
-      }
-    };
-
-    sse.onerror = (err) => {
-      console.error("SSE connection closed or failed. Retrying...");
-    };
-
-    return () => {
-      sse.close();
-    };
-  }, [backendUrl]);
-
-  const fetchLogs = async () => {
-    try {
-      const res = await fetch(`${backendUrl}/api/telemetry?limit=50`);
-      const data = await res.json();
-      setLogs(data);
-      calculateMetrics(data);
-    } catch (err) {
-      console.error("Fetch telemetry logs error:", err);
-    }
-  };
-
-  const fetchEvaluations = async () => {
-    try {
-      const res = await fetch(`${backendUrl}/api/evaluations?limit=30`);
-      const data = await res.json();
-      setEvalLogs(data);
-    } catch (err) {
-      console.error("Fetch evaluation logs error:", err);
-    }
-  };
-
-  const calculateMetrics = (logArray) => {
+  const calculateMetrics = useCallback((logArray) => {
     if (!logArray || logArray.length === 0) return;
     
     const total = logArray.length;
@@ -84,7 +32,62 @@ export default function ObservatoryDashboard({ backendUrl }) {
       totalTokens: sumTokens,
       errorCount: errors
     });
-  };
+  }, []);
+
+  const fetchLogs = useCallback(async () => {
+    try {
+      const res = await fetch(`${backendUrl}/api/telemetry?limit=50`);
+      const data = await res.json();
+      setLogs(data);
+      calculateMetrics(data);
+    } catch (err) {
+      console.error("Fetch telemetry logs error:", err);
+    }
+  }, [backendUrl, calculateMetrics]);
+
+  const fetchEvaluations = useCallback(async () => {
+    try {
+      const res = await fetch(`${backendUrl}/api/evaluations?limit=30`);
+      const data = await res.json();
+      setEvalLogs(data);
+    } catch (err) {
+      console.error("Fetch evaluation logs error:", err);
+    }
+  }, [backendUrl]);
+
+  // Fetch initial logs and configure SSE Stream
+  useEffect(() => {
+    const loadData = async () => {
+      await fetchLogs();
+      await fetchEvaluations();
+    };
+    loadData();
+
+    // Setup Server-Sent Events for Live Telemetry
+    const sse = new EventSource(`${backendUrl}/api/stream`);
+    
+    sse.onmessage = (event) => {
+      try {
+        const newLog = JSON.parse(event.data);
+        setLogs((prev) => {
+          // Prepend new log
+          const updated = [newLog, ...prev];
+          calculateMetrics(updated);
+          return updated;
+        });
+      } catch (err) {
+        console.error("SSE parse error:", err);
+      }
+    };
+
+    sse.onerror = (err) => {
+      console.error("SSE connection closed or failed. Retrying...", err);
+    };
+
+    return () => {
+      sse.close();
+    };
+  }, [backendUrl, fetchLogs, fetchEvaluations, calculateMetrics]);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>

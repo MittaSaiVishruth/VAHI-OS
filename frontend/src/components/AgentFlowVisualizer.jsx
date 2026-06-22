@@ -1,4 +1,4 @@
-import React from "react";
+import { Fragment } from "react";
 
 export default function AgentFlowVisualizer({ trace }) {
   // If no trace is active, render a default skeleton workflow map
@@ -39,7 +39,7 @@ export default function AgentFlowVisualizer({ trace }) {
             const receiverName = node.receiver.replace("Agent", "");
             
             return (
-              <React.Fragment key={index}>
+              <Fragment key={index}>
                 {/* Node Container */}
                 <div style={{
                   display: "flex",
@@ -91,7 +91,7 @@ export default function AgentFlowVisualizer({ trace }) {
                     transition: "all 0.3s ease"
                   }} />
                 )}
-              </React.Fragment>
+              </Fragment>
             );
           })}
         </div>

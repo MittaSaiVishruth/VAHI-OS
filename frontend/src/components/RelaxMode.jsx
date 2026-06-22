@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 
 export default function RelaxMode({ onClose, playlistInfo }) {
   const [minutes, setMinutes] = useState(10);
