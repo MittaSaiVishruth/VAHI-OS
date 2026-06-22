@@ -3,6 +3,7 @@ import ChatInterface from "./components/ChatInterface";
 import RelaxMode from "./components/RelaxMode";
 import ObservatoryDashboard from "./components/ObservatoryDashboard";
 import AgentFlowVisualizer from "./components/AgentFlowVisualizer";
+import CodeWorkspace from "./components/CodeWorkspace";
 
 const BACKEND_URL = "http://localhost:8000";
 
@@ -108,6 +109,18 @@ export default function App() {
           </button>
 
           <button
+            onClick={() => setActiveTab("code")}
+            className={activeTab === "code" ? "glow-btn" : "glow-btn-outline"}
+            style={{ width: "100%", justifyContent: "flex-start", padding: "12px 16px" }}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <polyline points="16 18 22 12 16 6" />
+              <polyline points="8 6 2 12 8 18" />
+            </svg>
+            <span>Code Workspace</span>
+          </button>
+
+          <button
             onClick={() => setActiveTab("relax")}
             className={activeTab === "relax" ? "glow-btn" : "glow-btn-outline"}
             style={{ width: "100%", justifyContent: "flex-start", padding: "12px 16px" }}
@@ -157,6 +170,7 @@ export default function App() {
               <ChatInterface
                 activeSessionId={activeSessionId}
                 onNewResponse={handleNewChatResponse}
+                onProfileUpdated={fetchProfile}
                 backendUrl={BACKEND_URL}
               />
             </div>
@@ -168,6 +182,10 @@ export default function App() {
 
         {activeTab === "observatory" && (
           <ObservatoryDashboard backendUrl={BACKEND_URL} />
+        )}
+
+        {activeTab === "code" && (
+          <CodeWorkspace backendUrl={BACKEND_URL} />
         )}
 
         {activeTab === "relax" && (

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 
-export default function ChatInterface({ activeSessionId, onNewResponse, backendUrl }) {
+export default function ChatInterface({ activeSessionId, onNewResponse, onProfileUpdated, backendUrl }) {
   const [messages, setMessages] = useState([
     {
       sender: "system",
@@ -143,6 +143,10 @@ export default function ChatInterface({ activeSessionId, onNewResponse, backendU
           timestamp: new Date().toLocaleTimeString() 
         },
       ]);
+      
+      if (onProfileUpdated) {
+        onProfileUpdated();
+      }
     } catch (err) {
       setUploadStatus("Failed to parse resume PDF. Ensure the file is not corrupted.");
     } finally {

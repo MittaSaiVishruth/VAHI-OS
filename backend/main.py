@@ -17,7 +17,7 @@ from backend.services.memory_db import (
     get_evaluation_logs,
     log_telemetry
 )
-from backend.services.tools import parse_resume_pdf
+from backend.services.tools import parse_resume_pdf, run_code_sandbox
 from backend.agents.orchestrator import OrchestratorAgent
 from fastapi.responses import StreamingResponse
 
@@ -27,7 +27,7 @@ app = FastAPI(title="VAHI OS Backend", version="1.0.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"], # In development, allow all origins
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -44,6 +44,10 @@ class ChatRequest(BaseModel):
 class ProfileRequest(BaseModel):
     key: str
     value: str
+
+class SandboxRequest(BaseModel):
+    code: str
+    language: str = "python"
 
 @app.post("/api/chat")
 async def chat(request: ChatRequest):
@@ -111,6 +115,15 @@ def complete_task(task_id: int, completed: bool = True):
         return {"success": True}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/api/sandbox")
+async def execute_sandbox(request: SandboxRequest):
+    try:
+        res = run_code_sandbox(request.code, request.language)
+        return res
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
 
 @app.get("/api/schedules")
 def get_student_schedules():

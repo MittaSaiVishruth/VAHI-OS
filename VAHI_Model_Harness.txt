@@ -1,0 +1,209 @@
+MODEL_HARNESS.md
+VAHI OS Model Harness
+Overview
+The Model Harness is the execution layer responsible for transforming user requests into reliable agent actions.
+It manages:
+Context Engineering
+Agent Routing
+A2A Communication
+Memory Retrieval
+MCP Tool Usage
+Security Validation
+Evaluation
+Human-in-the-Loop Approvals
+Observability
+The Model Harness ensures every agent execution follows a predictable and secure lifecycle.
+Harness Architecture
+Voice / Chat Input        │        ▼ Speech Processing Layer        │        ▼ Security Gateway        │        ▼ Context Builder        │        ▼ Orchestrator Agent        │ ┌──────┼─────────┬──────────┐ ▼      ▼         ▼          ▼Memory Study   Coding    ResearchAgent  Agent   Agent     Agent │       │        │          │ └───────┴────────┴──────────┘        │        ▼ Evaluation Agent        │        ▼ Human Approval Layer        │        ▼ Final Response
+Core Principles
+The harness follows:
+Context First
+Security First
+Memory Driven
+Tool Aware
+Observable
+Evaluated
+Human Controlled
+Context Engineering Framework
+VAHI uses six context engineering pillars.
+1. Instructions
+Defines agent behavior.
+Example:
+Role:  Study MentorGoal:  Help students prepare for examsRules:  Never fabricate syllabus information  Always provide references
+2. Knowledge
+Knowledge sources:
+Course PDFs
+User Uploaded Files
+MCP Resources
+Web Search
+Internal Skills
+Knowledge retrieval uses RAG.
+3. Memory
+Memory Categories:
+User Profile
+{  "name":"User",  "semester":"4",  "college":"IIIT Dharwad"}
+Preferences
+{  "study_time":"evening",  "preferred_language":"English"}
+Long-Term Goals
+{  "goal":"Crack placements",  "timeline":"12 months"}
+4. Examples
+Few-shot examples improve consistency.
+Example:
+User: Create a DSA study plan.
+Expected: Structured schedule Topic order Estimated time
+5. Tools
+Available tools:
+Gmail MCP
+Calendar MCP
+GitHub MCP
+Filesystem MCP
+Search MCP
+YouTube Tool
+Agents receive only relevant tools.
+6. Guardrails
+Guardrails prevent:
+Prompt Injection
+Data Leakage
+Unauthorized Actions
+Unsafe Tool Calls
+Context Assembly Pipeline
+User Query    │    ▼Intent Detection    │    ▼Memory Retrieval    │    ▼Knowledge Retrieval    │    ▼Tool Discovery    │    ▼Prompt Construction
+Orchestration Logic
+VAHI uses hierarchical orchestration.
+Step 1
+Receive request
+Example:
+“Help me finish my DSA assignment.”
+Step 2
+Classify intent
+{  "intent":"assignment_help",  "confidence":0.97}
+Step 3
+Create execution plan
+{  "steps":[    "Read Assignment",    "Research Topic",    "Generate Solution",    "Evaluate Output"  ]}
+Step 4
+Dispatch agents
+Assignment Agent      ↓Research Agent      ↓Coding Agent      ↓Evaluation Agent
+Step 5
+Aggregate outputs
+Orchestrator combines results.
+Step 6
+Final response generation
+Response returned to user.
+Agent Routing
+Routing rules determine which agents are activated.
+Example:
+Study Query:  -> Study Mentor AgentEmail Query:  -> Gmail AgentCode Query:  -> Coding AgentAssignment Query:  -> Assignment Copilot
+A2A Communication
+VAHI uses Agent-to-Agent communication.
+Message Schema:
+{  "message_id":"uuid",  "sender":"StudyAgent",  "receiver":"MemoryAgent",  "timestamp":"2026-06-22T10:00:00Z",  "action":"GET_MEMORY",  "payload":{}}
+Memory Retrieval Workflow
+User Query      │      ▼Memory Agent      │      ▼Relevant Context      │      ▼Prompt Builder
+Retrieval Types:
+Semantic Search
+Keyword Search
+Goal Search
+Recent Activity Search
+MCP Execution Layer
+MCP requests pass through:
+Agent │ ▼Permission Layer │ ▼MCP Gateway │ ▼MCP Server │ ▼Response
+Every MCP call is logged.
+Tool Execution Lifecycle
+Request  │  ▼Permission Check  │  ▼Tool Validation  │  ▼Execution  │  ▼Result Verification  │  ▼Return Result
+Sandboxing
+All tool execution occurs inside isolated environments.
+Code Sandbox
+Restrictions:
+No root access
+No unrestricted network access
+CPU limits
+Memory limits
+Example:
+cpu_limit: 2 coresmemory_limit: 2GBtimeout: 30 seconds
+Human Approval Layer
+Critical actions require approval.
+Examples:
+Send Email
+Create Calendar Event
+Commit to GitHub
+Delete Files
+Flow:
+Action Prepared      │      ▼User Review      │ ┌────┴────┐ ▼         ▼Approve   Reject
+Evaluation Pipeline
+Every important response is evaluated.
+Agent Output      │      ▼Evaluation Agent      │      ▼Pass / Fail
+Evaluation Metrics
+Accuracy
+Target:
+95%+
+Tool Success Rate
+Target:
+99%
+Hallucination Rate
+Target:
+<2%
+Agent Success Rate
+Target:
+95%
+MCP Success Rate
+Target:
+99%
+User Satisfaction
+Target:
+4.5/5
+Confidence Scoring
+Each response receives confidence.
+Example:
+{  "response_confidence":0.94}
+Thresholds:
+0.90+:  Return Answer0.70-0.89:  Request ClarificationBelow 0.70:  Escalate
+Failure Recovery
+If an agent fails:
+Primary Agent      │      ▼Failure      │      ▼Retry      │      ▼Fallback Agent
+Example:
+Research Agent fails
+↓
+Search MCP fallback
+Observability
+Collected Metrics:
+LLM Metrics
+Tokens Used
+Latency
+Cost
+Errors
+Agent Metrics
+Success Rate
+Failure Rate
+Retry Count
+MCP Metrics
+Request Count
+Response Time
+Error Rate
+Security Metrics
+Prompt Injections Blocked
+Unauthorized Requests Blocked
+Trace Example
+Voice Input ↓Whisper STT ↓Security Agent ↓Orchestrator ↓Memory Agent ↓Research Agent ↓Evaluation Agent ↓Response
+Every step receives:
+Trace ID
+Timestamp
+Status
+Latency
+Production Deployment
+Environment:
+Google Cloud Run
+Vertex AI
+PostgreSQL
+Redis
+Pinecone Vector DB
+Continuous Improvement Loop
+User Feedback      │      ▼Evaluation Data      │      ▼Prompt Refinement      │      ▼Agent Improvement
+Success Criteria
+The Model Harness is considered successful when:
+Agent Success Rate >95%
+MCP Success Rate >99%
+Hallucination Rate <2%
+Security Incidents = 0
+Average Latency <3 seconds
+User Satisfaction >4.5/5
+This harness ensures VAHI OS operates as a reliable, secure, scalable, and production-ready multi-agent operating system.

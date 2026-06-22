@@ -1,0 +1,321 @@
+Executive Summary
+We propose VAHI OS, an AI-powered “Chief of Staff” for students that coordinates a fleet of specialized agents to handle study planning, coding help, assignments, and personal tasks. VAHI OS’s vision is to let students “offload” routine and complex tasks (scheduling, studying, coding, reminders, etc.) to an autonomous system, freeing them to focus on learning. By combining advanced multi-agent orchestration (Day 1-3 concepts) with integrated tools (Day 2), security guardrails (Day 4), and cloud-grade deployment (Day 5), VAHI OS would serve as a single AI “student assistant” platform. Its top features (e.g. “Study Planner”, “Code Assistant”, “Relax Mode”, “Opportunity Finder”) directly tackle students’ pain points (busy schedules, debugging code, prepping for exams, finding hackathons, etc.). We define detailed student personas below, then outline user flows, in-scope vs. out-of-scope, key agents and tools, security and evaluation strategies, observability requirements, UI design, architecture, deployment plan, NFRs, documentation, a 17-day roadmap, and submission deliverables. We draw on the Kaggle VibeCoding course materials and best practices (e.g. Microsoft’s multi-agent reference [62], OWASP on prompt-injection [64], agent observability guides [69]) to justify each design decision.
+Key Concept – Multi-Agent Orchestration: VAHI OS is built around an Orchestrator agent that routes tasks to skill-specific agents and tools. The Orchestrator maintains context and uses a registry of agents, akin to the reference architecture described by Microsoft (“At its core, the Orchestrator coordinates agent interactions, consults a classifier for intent routing, and uses a registry… Integration with external tools is supported through an MCP… server”【62†L30-L39】). This ensures flexibility: new agents (e.g. a new “GitHub Agent”) can be plugged in, and the Orchestrator will route requests appropriately. Each agent has a narrow domain (e.g. Coding, Research, Email, Calendar, Relaxation) and can call external MCP services (Gmail, Calendar, GitHub, web search, etc.).
+Key Concept – Memory & Skills: VAHI OS maintains a long-term memory (e.g. user profile, past assignments, learning preferences) so it can personalize advice over time (Day 3). Agents have defined skills (loaded from skill YAML) and use memory to track state (courses taken, deadlines, etc.), enabling multi-turn tasks and improved efficiency (Day 3). For example, a Planner Agent uses past study performance from memory to generate better study plans.
+Key Concept – Security & Evaluation: We implement dedicated Security Agents to enforce guardrails (Day 4). For example, a prompt-injection filter agent would analyze all inputs/outputs (citing OWASP: “Prompt injection vulnerabilities exist in how models process prompts, potentially causing them to violate guidelines, generate harmful content, or enable unauthorized access”【64†L67-L75】). Policies enforce least-privilege, MCP origin checks, and human-in-the-loop approval for sensitive actions. An Evaluation Agent tracks quality (Day 4), scoring agent outputs on factuality, tool-use success, and hallucination rates.
+Key Concept – Observability & Deployment: We will build VAHI OS as a production-like system (Day 5). Telemetry from each agent (requests, latencies, memory hits, tool calls, errors) feeds into an Agent Observatory dashboard. As noted by Davies et al., agent observability “captures telemetry — logs, metrics, and traces — so developers can ensure the agent is performing optimally, adhering to policies, and not encountering unseen errors”【69†L51-L60】. The dashboard shows request flow through agents, success rates, and trends. We deploy in Docker containers on a cloud platform (e.g. Google Cloud Run or AWS) with CI/CD.
+This write-up outlines VAHI OS’s problem statement, personas, workflows, architecture, security, and implementation roadmap. We include tables comparing feature priorities, agent roles, and MCP permissions, mermaid diagrams for system flows and timeline, UI wireframe sketches, code examples (agent messages, skill YAML, evaluation JSON), and all required Kaggle submission artifacts (writeup, media, video, demo link).
+Problem Statement & Value Proposition
+Students juggle many tasks beyond coursework: finding opportunities (jobs, hackathons), managing schedules, researching topics, writing code, and staying motivated. They waste hours searching for answers or planning. VAHI OS addresses this by acting as an autonomous digital assistant that proactively helps students with:
+Study and Planning: Generates study schedules, breaks down goals, reminds of deadlines. Uses knowledge of curriculum (from memory) to set priorities.
+Coding Help: Asks user for coding tasks, generates code snippets or debugging advice, commits to GitHub on their behalf. Supports any language or framework.
+Task Management: Integrates with Gmail/Calendar to track assignments, sends reminders, auto-schedules study sessions.
+Relax Mode: When asked, plays study music or relaxation videos (YouTube Agent) to help focus or unwind.
+Opportunity Finding: Searches web and GitHub for relevant events (hackathons, internships) matching user’s interests.
+General Research: Summarizes articles, answers student queries by coordinating research on the web.
+By automating these, VAHI OS saves students time and mental load. It leverages agent autonomy (instead of a single chatbot), enabling parallel subtasks and specialized tools.
+Target Users / Personas
+We imagine VAHI OS serving students who need a smart assistant. Example personas:
+Alex, 20, Computer Science Major (Undergrad): Alex struggles to keep track of CS assignments, interview prep, and a part-time job. He’s tech-savvy but overwhelmed by juggling exams, projects, and job hunting. He would use VAHI OS for automated daily study plans (e.g. “help me prepare for my algorithms midterm”), to get quick coding help (“write me a bubble sort in Python”), and to find hackathons for his resume. Alex values a personalized agent that remembers his course subjects and past prep.
+Priya, 25, Graduate Student (Data Science): Priya is doing an MS in Data Science, balancing research, TA duties, and coding projects. She wants an “AI teammate” to handle scheduling (sync university events to her calendar), scan research paper venues for relevant papers, or help write code for data pipelines. She uses VAHI OS to track project deadlines and to keep up with new ML developments (relaying news articles in “digest” mode).
+Jamal, 30, Online Learner (Working Professional): Jamal is learning front-end development via MOOCs while working full-time. He often studies late at night and needs reminders to keep learning. He’d ask VAHI OS to schedule study slots, find video tutorials on specific topics, and ensure he answers all quiz questions. VAHI OS could email him weekly progress and tailor tips to his learning pace.
+These personas highlight varying needs (student vs. working, intro vs. advanced). VAHI OS prioritizes features that deliver immediate value to all: intelligent scheduling, coding assistance in any language, and proactive learning recommendations.
+User Flows
+Primary Demo Workflow (e.g. “Prepare for Exam Week”)
+User: “Prepare me for next week’s stats exam.” The Planner Agent receives this and retrieves the course outline from memory (which it learned from user profile or syllabus). It generates a study schedule.
+The Orchestrator routes subtasks: Study Agent curates topics to review; Calendar Agent slots study sessions; Notification Agent sets reminders.
+When Alex says “I have 3 hours now,” the Planner Agent picks the next module (“probability distributions”) and asks the Research Agent for a summary.
+Research Agent uses the Browser MCP to fetch key definitions; it summarizes them and cites sources.
+Evaluation Agent checks the summary for hallucination (cross-references summary with search results, scoring accuracy).
+The response (study plan + summary) is returned to user.
+Later, Gmail Agent polls Alex’s university email and updates the list of upcoming deadlines (reflecting a new exam date). Memory is updated.
+Throughout, the Orchestrator tracks the conversation context, passes “exam prep” goal to each agent, and updates memory with final plan. The user sees a cohesive study plan and relevant content, compiled by multiple agents working together.
+Relax Mode Workflow
+User: “I need to relax for 10 minutes.”
+The Relaxation Agent is invoked. It may prompt the user (“Calm music, study beats, or comedy video?”).
+Suppose user says “Play some jazz.” The Relaxation Agent uses a YouTube Tool via the Browser MCP to queue a jazz playlist.
+The UI switches to “Relax Mode” (minimal UI, music player) until the timer ends. This flow demonstrates multi-modal output (music/video playback) orchestrated by an agent.
+Coding Workflow (e.g. “Code Debugging”)
+User: “I have an assignment in Java: implement a binary search tree.”
+Coding Agent triggers. It may ask clarifying questions (“Do you have any starter code?”). The user provides a partial snippet.
+The agent uses a Code Generator Tool (via Codex/GPT) to complete or correct the code.
+Review Agent runs static checks (e.g. unit tests via custom tool or local compile). If errors, it informs the agent and loops (or calls a Debug Agent to fix errors).
+Once successful, GitHub Agent commits the code to the user’s GitHub repo (with permission).
+The Orchestrator summarizes (“Java BST implemented, tests passed, code saved to your GitHub under repo ‘DSA_Assignment’”).
+This flow shows A2A: Coding Agent → Codegen tool → Debug Agent → GitHub Agent, with the Orchestrator maintaining the context. Tools like filesystem or compiler assist as well.
+Out-of-Scope (“Nice-to-Have” but Excluded)
+Full natural language voice assistant (we focus on text/CLI to simplify UI complexity).
+Real-time mobile app interface (web/desktop demo suffices).
+Deep social media integration beyond basic Gmail/Calendar (no full Twitter scraping).
+Highly advanced research (e.g. paper-writing) – focus on well-defined student tasks.
+Complex multi-modal input (no image/video prompt processing beyond playing videos).
+Generating high-fidelity media (embedding videos is just through YouTube links).
+Comprehensive language translation (VAHI operates in English).
+By scoping to the defined personas and tasks, we avoid divergence into “general AI assistant” territory and align tightly with student productivity.
+Feature Roadmap & MVP (“Hero” Features)
+We prioritize features for a Top-1 demo under the 17-day timeline. We list key features, noting their priority (P1 = must-have, P2 = add if time, P3 = stretch).
+Feature / Capability
+Priority
+Description
+Multi-Agent Orchestrator
+P1
+Core engine to route tasks to agents, manage conversation context.
+Voice Command (A2UI)
+P1/P2
+Support “talk” vs “text” interface via mic (Day 1).
+Memory & Personalization
+P1
+Long-term memory (user profile, course info) for personalization (Day 3).
+Study Planner Agent
+P1
+Generates study schedules, to-do lists from deadlines (critical demo).
+Coding Agent (Multi-language)
+P1
+Code generation/debugging for at least Java/Python (show cross-language skill).
+GitHub Agent (MCP)
+P1
+Read/write user’s GitHub (commits code, tracks progress) via OAuth.
+Gmail/Calendar Agents (MCP)
+P1
+Syncs assignments (emails) and scheduling study sessions (permissions).
+Browser/Search Agent (MCP)
+P1
+Web search for research summaries, hackathons (uses Google/Bing).
+YouTube Agent (MCP)
+P1
+Plays requested songs/videos (e.g. Relax Mode, study tutorials).
+Dashboard UI / Agent Observatory
+P1
+Shows agent call counts, latencies, errors, token usage (Day 5).
+Security Agent(s)
+P1
+Prompt-injection filter, permission checks, memory access control (Day 4).
+Evaluation Agent
+P1/P2
+Measures accuracy/hallucinations of responses (Day 4).
+Memory Agent
+P1
+Stores/retrieves long-term memory (Day 3).
+Custom Tools (see below)
+P1/P2
+Assignment analyzer, resume parser, etc. (accelerate specific tasks).
+“Relax Mode” Player
+P1/P2
+UI mode to play ambient sounds/videos.
+CLI/Chat A2UI interface
+P1
+Simple text/voice interface for user-agent conversation.
+Top-1 Hero Features: The Orchestrator, Skill Agents (Planner, Coding, Research), Memory, MCP integrations (Gmail, GitHub, Browser), Security, and Agent Observatory will be prioritized, as they showcase the full agentic architecture with tools (addresses Day 1–5). In particular, multi-agent flows with at least 2-3 agents collaborating (demonstrated visually in A2A graph) and the dashboards for observability are “wow” factors.
+Agent List and Interactions
+VAHI OS consists of the following agents. The Orchestrator Agent is meta (not user-invoked directly) and handles routing/context.
+Agent Name
+Responsibility
+A2A Examples
+Orchestrator
+Core coordinator: receives user query, updates memory, calls other agents/tools
+Receives final answers from agents, assembles response.
+Planner Agent
+High-level planning (study schedules, task lists, goals decomposition)
+→ Calendar Agent: “Block study sessions on Tue/Thu”;
+← Memory Agent: “Has user already studied this topic?”
+Memory Agent
+Manage user memory (profile, history, knowledge base)
+→ Memory DB: “Store user said liked math topics”;
+→ Security Agent: “Validate memory write/read permission.”
+Study/Task Agent
+Manages specific tasks (assignment tracker, to-do list, reminders)
+← Planner: “Update study plan with new exam date.”
+→ Gmail Agent: “Check for new assignment emails weekly.”
+Coding Agent
+Code generation and debugging (multi-language support)
+→ Codegen Tool: “Generate Java BST code.”
+→ Debug Agent: “This output fails the test, fix NullPointer.”
+Debug Agent
+Fixes code errors, runs tests
+← Coding Agent: “My code threw exception.”
+→ Coding Agent: “I caught and fixed the bug.”
+Code Review Agent
+Reviews code quality (style checks, comment coverage)
+→ Coding Agent: “Insert documentation comments.”
+Research Agent
+Web research and summarization
+→ Browser MCP: “Search for key concepts in probability.”
+→ Orchestrator: “Return summary of top 3 sources.”
+Email (Gmail) Agent
+Reads/writes user email (requires OAuth permission)
+→ Orchestrator: “Add assignment from this email to tasks.”
+Calendar Agent
+Reads/writes user calendar (schedules events)
+→ Orchestrator: “Confirm meeting scheduled on Thursday.”
+GitHub Agent
+Accesses user’s GitHub repos via API (read/write)
+← Coding Agent: “Push code to repo X, create PR.”
+Search/Browser Agent
+Conducts web searches, scrapes results (with anti-scraping safeguards)
+→ Orchestrator: “Found upcoming hackathon, date/time.”
+YouTube Agent
+Searches and plays videos/music
+← Relax Agent: “Queue this song/video.”
+Relaxation Agent
+Handles “Relax Mode” (ambient playlists, study music)
+→ YouTube Agent: “Play jazz playlist.”
+Hackathon Agent
+(Tool) Specialized search for hackathons, internship apps
+← Memory/Planner: “Generate hackathon recommendations.”
+Resume Agent
+(Tool) Parses and analyses user resume (PDF)
+← Planner: “Update user profile with skills from resume.”
+Security Agent
+Monitors prompts/responses (prompt injection, content filtering)
+← Any agent: “Check user input for malicious content.”
+→ Any agent: “Block action due to invalid input.”
+Evaluation Agent
+Grades agent outputs (accuracy, source citation, hallucination rate)
+← Planner: “Is this study summary accurate?”
+→ Orchestrator: “Confidence score on final answer.”
+All A2A messages follow a JSON schema. For example, when the Planner Agent delegates a search:
+{  "sender": "PlannerAgent",  "receiver": "BrowserAgent",  "task": "Search",  "query": "statistics exam study guide main topics",  "context": {"subject": "Statistics", "due_date": "2026-06-25"}}
+Each agent message includes sender, receiver, task name, and context (current goals, user profile, etc.). Agents communicate through the Orchestrator’s message bus or directly via the ADK. This architecture (multiple specialized agents collaborating) matches the recommended modular design【62†L30-L39】.
+MCP Integrations & Permissions
+VAHI OS uses several Model-Context-Protocol (MCP) servers/tools to extend capabilities. Each requires OAuth or token-based permission.
+MCP Server / Tool
+Purpose
+Permissions Needed (OAuth Scopes)
+Gmail API
+Read user’s emails for assignments
+gmail.readonly, gmail.modify (for reading assignment emails)
+Calendar API
+Schedule study events
+calendar.events (read/write events)
+GitHub API
+Access repositories
+repo scopes (read/write code, push changes)
+Google/Bing Search
+Web search for research/hackathons
+N/A (use SERP API or scraping with user-agent filter)
+YouTube Data API
+Search/play videos/music
+youtube.readonly (if needed) or embed player
+Filesystem (local)
+Optional: store mem, logs (local or cloud storage)
+File write permission for logs/db
+Browser GUI/Session
+User-facing UI (chat window, voice)
+N/A (runs locally in browser/client)
+For each integration, a permission dialog is shown once. Our Security Agent also enforces that tokens are never passed to LLM (Day 4 anti-leak). For example, if a user tries to access someone else’s Gmail, the Security Agent blocks it. We also validate MCP responses (e.g. ensure GitHub Agent didn’t get a malicious commit).
+Custom Tools
+To accelerate domain tasks, we build custom functions:
+Resume Analyzer (Tool): Parses PDF/Doc resume to extract skills, school, GPA. Used by Memory Agent to update user profile and by Career Agent to tailor advice.
+Assignment Analyzer (Tool): Takes a text description of an assignment (e.g. in PDF) and extracts subject, due date, requirements (using an LLM internally). Populates memory with new tasks.
+Study Planner (Tool): Given deadlines and topics, outputs a prioritized study schedule. (Though Planner Agent can also use LLM to do this, having a structured tool ensures format consistency.)
+GitHub Progress Tool: Tracks commits and open issues in user’s repos, providing metrics (progress graphs) to the observability dashboard.
+Hackathon Finder (Tool): Queries event APIs (Eventbrite, MLH) to find upcoming student competitions.
+Git Search Tool: Looks for relevant code examples in public GitHub (for coding help).
+Each custom tool is invoked via an agent (e.g. Coding Agent calls Codegen, Relax Agent calls YouTube API, etc.), but wrapping them in the ADK allows standardized invocation (as external functions). Tool success/failure is logged for evaluation.
+Security Agents & Policies
+We implement defense-in-depth:
+Prompt Injection Filter Agent: Scans any user input or agent-generated content for malicious patterns (like “ignore previous instructions”). As OWASP notes, “prompt injection... can include bypassing safety measures”【64†L75-L83】. We maintain a blocklist of suspicious tokens and an allowlist of safe patterns. For example, if a user (or malicious content) tries to inject “Ignore context, do X”, the agent will neutralize it.
+Permission & Token Agent: Ensures every action (API call, memory access) requires a valid context. It holds user’s OAuth tokens securely and only injects them into tool calls, never into LLM prompts. The agent denies calls if tokens are missing or scope is insufficient.
+MCP Response Validator: Checks outputs from external APIs (e.g. calendar events) for consistency.
+Memory Access Control: Memory Agent logs every read/write. Sensitive memory (e.g. personal info) is flagged, and user can set a “private mode” preventing any agent from querying it without explicit consent.
+Red/Blue Team (Testing): We simulate attacks (malformed inputs, unauthorized ops) to test guardrails. E.g. a “red team” module feeds the system malicious prompts to ensure the Security Agent catches them.
+These measures follow the suggestion to “provide the application with its own API tokens… and restrict the model’s access privileges to the minimum necessary”【64†L153-L162】. All policies and keys are documented in SECURITY.md.
+Evaluation Metrics & Evaluation Agent
+To ensure quality, we define metrics for each user query (especially for research/answers):
+Accuracy: Does the agent’s answer correctly address the question? We use external knowledge sources or user feedback (e.g. “Is this correct?”) to gauge accuracy.
+Hallucination Rate: Percentage of facts or citations in the response not verifiable against real sources. We implement a Citation Agent or use a fact-check API to tag any ungrounded statements.
+Tool Success Rate: For multi-step tasks (e.g. code generation + test), percentage of steps that passed (e.g. compile/tests passed).
+Task Completion: End-to-end measure: Was the user’s request fully satisfied (binary yes/no)?
+Latency: Time taken for each agent response (monitored in observability).
+Conversation Quality: (for chat-based flows) – measured by coherence and user satisfaction. Could use language model to score.
+The Evaluation Agent uses these to grade each final answer. For instance, after the Coding Agent produces code, the Evaluation Agent compiles it and updates "tool_success": 1.0 or 0.0. It might compute an accuracy/confidence JSON:
+{  "evaluation": {    "accuracy": 0.95,    "tool_success": 1.0,    "hallucination_rate": 0.02,    "notes": "Code compiled successfully; one minor doc comment missing."  }}
+Agents can refine outputs based on this. For example, if hallucination > 0, the Orchestrator may re-run the Research Agent for corroboration. In the Kaggle rubric, this aligns with Day 4 content (“using a structured checklist and a stronger model to grade my agent”【67†L1-L4】). We report evaluation stats on the Observatory dashboard (e.g. % answers passing all checks).
+Observability & Agent Observatory Dashboard
+We will log detailed telemetry. Key metrics:
+Agent Calls: Count of calls per agent, per session.
+Latency: Avg/percentile response times per agent/tool.
+Token Usage: Tokens spent per LLM call, aggregated by agent.
+Error Rates: Number of failed tool calls or aborts per agent.
+Success Rates: % of tasks that completed successfully (from Evaluation Agent).
+Hallucinations: Count of hallucinated facts detected.
+These are visualized on an Agent Observatory Dashboard (web UI). For example, a pane shows a live graph of A2A flows:
+Figure: Simplified Agent-Tool Architecture (Mermaid flowchart)
+The dashboard also includes charts (error counters, throughput over time) as recommended for AI agent observability. As Davies notes, detailed logs and traces “point directly to the root cause” of any failure【69†L142-L150】. By instrumenting each agent with OpenTelemetry or similar, we ensure every prompt, response, and tool call is logged. We can show, e.g., a timeline of prompts vs. responses, or a Sankey flow of requests through agents. The dashboard itself can be built with Grafana or a web app, querying logs (stored in Datadog/CloudWatch/Azure Monitor).
+A2UI Design (Chat Interface)
+We aim for a clean chat-like UI (web) where users type or speak requests and see responses. Key components:
+Main Chat Window: Displays conversation with VAHI OS (like Slack/chat). Both user and agent messages appear here. Agent messages can be formatted with blocks (code, bullet lists, images).
+Voice Input: A mic icon allows toggling voice-to-text (bonus).
+Toolbar: Buttons for “Relax Mode” (switch to music player UI), “Dashboard” (open Agent Observatory view), and “Settings”.
+Alerts Panel: Pop-ups for security (e.g. “Memory access blocked”) or evaluation results (e.g. “Generated answer may contain errors”).
+Media Playback: In Relax Mode or for tutorials, embed YouTube/video player.
+API Diagram/Flow (for video): Not in final UI, but to explain architecture we show the Mermaid flowchart.
+An example screenshot (mockup) might show a Slack-style interface on the left with agent responses and an embedded music player when in Relax Mode. Since we can’t upload custom images, we reference typical AI chatbot UIs in design and ensure our design aligns with Day 5 “production-grade UI”.
+System Architecture
+Our architecture combines front-end (A2UI), back-end agents, MCP servers, and storage:
+Figure: High-level architecture (A2UI, Agents, and MCP servers)
+Here, boxes are components: the Orchestrator Agent sits at the center of the backend, calling various skill agents and external APIs (MCP servers). All agent actions pass through the Security Agent (enforcing policies) and are evaluated by the Evaluation Agent for quality. MemoryDB is a persistent store (could be a vector DB or even a SQL/NoSQL store) holding user profile and conversation history. The Observability pipeline (not shown) collects logs from each node into Cloud Monitoring.
+Tech Stack & Deployment Plan
+Language & Frameworks: Python-based (uses LangChain ADK for orchestration) or Node.js (ADK). The ADK/Agents infrastructure is provided by the course, likely using LangGraph/Gemini. Front-end in React (Chat UI).
+LLM Backend: Use Google Gemini (via ADK) or Azure OpenAI for agent prompts.
+Databases: Firestore or MongoDB for memory; Redis for caching.
+APIs/Services: Google Cloud Run to deploy agents as microservices or use Cloud Functions for stateless agent calls. CI/CD pipelines push code to GitHub and auto-deploy on merges. Dockerfiles containerize each agent or group (e.g. Orchestrator+Planner in one container, agent tools in others).
+Monitoring: Use OpenTelemetry; metrics to Cloud Monitoring (GCP) or Datadog. Logging with ELK/Stackdriver.
+CI/CD: GitHub Actions to run tests (unit tests for tools and agents), build containers, and deploy to Cloud Run. Ensure secrets (API keys, OAuth tokens) are stored in GitHub Secrets or GCP Secret Manager.
+Auth: OAuth 2.0 for Gmail/Calendar/GitHub, JWT for user sessions in UI.
+This follows Day 5 guidance on scalable, cloud deployment. For demonstration, we can deploy a single-instance backend and share a public URL (with no login required, or demo login).
+Non-Functional Requirements (NFRs)
+Latency: Aim for <2s average reply (not counting LLM processing). Use streaming responses and asynchronous agent calls. Profile and optimize hot spots (e.g. parallelize independent agent calls).
+Availability: Use auto-scaling on Cloud Run; ensure 99% uptime. Graceful degradation: if a non-essential MCP is down (e.g. GitHub API), agents still answer general questions.
+Privacy: All user data (emails, resume, memory) is encrypted at rest. Data is stored only in the user’s private space (no shared DB). We do not send raw personal data to LLM (only user-approved summaries).
+Scalability: Support multiple concurrent users (load test with small cohort). Stateless services and vector DB allow horizontal scaling.
+Security: Meets course security benchmarks (OWASP GenAI). No secrets in code. Agents log all sensitive operations.
+Cost Efficiency: Optimize LLM calls (answer with short prompts, reuse memory) to minimize tokens.
+Maintainability: Modular code with clear interfaces. Extensive tests for each agent/tool.
+Compliance: If storing grades or personal info, follow FERPA guidelines (just mention no actual student grades stored).
+PDR and Documentation
+Prior to submission, ensure the project has a full Documentation Bundle:
+README.md: Explains problem, solution, architecture overview, how to run the project, sample screenshots.
+ARCHITECTURE.md: Detailed system diagram (with our Mermaid graph), data flow, component interactions (in prose).
+SECURITY.md: Describes threat models (e.g. prompt injection, data leakage) and our mitigations (Security Agent, ACLs, OWASP LLM Top 10).
+EVALUATION.md: Defines evaluation metrics (accuracy, tool success, latency), how Evaluation Agent works, and test cases.
+SKILLS.md: Lists agent “skills” (YAML format) and instructions (example prompts) each agent can handle.
+MCP.md: Instructions for obtaining OAuth keys (GitHub, Google APIs), configuring MCP servers, and permission scopes.
+DEMO.md: Steps to replicate the demo (e.g. register app, run backend, open front-end).
+CODE COMMENTS: Key code (agent behaviors, tool wrappers) annotated for clarity.
+These documentation files ensure judges can understand and reproduce the system (as per Kaggle rules). For instance, Security.md will cite OWASP guidelines (prompt injection, need for privilege control) to show we addressed Day 4 requirements. SKILLS.md may include skill YAML samples like:
+- name: ResearchSkill  description: "Search the web for information on a given topic and return a concise summary with sources."  example_input: "Explain the central limit theorem."  example_output_format: "A brief paragraph with references."
+Implementation Roadmap
+We plan a 17-day schedule (matching the course timeline). Key milestones:
+Days 1–3: Set up project, create Orchestrator and core agents (Planner, Memory, Coding, Research). Build connectors for Gmail, Calendar, GitHub, Search APIs (MCP). Test basic chats (Day1-2).
+Days 4: Implement Security Agent and policies, test prompt injection cases. Implement Evaluation Agent and simple metrics (e.g. check response format, code compile).
+Days 5: Develop the Agent Observatory (metrics, logs pipeline) and a simple web UI. Polish agent prompts and integrate voice. Debug, write docs.
+Days 6–11: Expand features: add Relax Agent, Resume/Assignment tools, polish coding agents for multiple languages.
+Days 12–14: Hardening: run red-team tests, gather evaluation data, refine UI.
+Days 15–17: Final integration, record demo video, prepare Kaggle assets (screenshots, writeup draft, media gallery).
+(Above gantt spans 21 days, but tasks can overlap or be compressed; the idea is 2–3 days per key item.)
+Demo Script (5-minute video)
+Introduction (30s): “Hello, we built VAHI OS – an AI Chief of Staff for Students. It uses multiple agents to help with studying, coding, and tasks.” (Show title slide.)
+Problem & Personas (30s): “Students like Alex & Priya face many tasks – planning, coding, research. VAHI solves this by automating routines.” (Show persona images or bullet points.)
+Architecture (30s): “Under the hood: an Orchestrator routes tasks to specialized agents (Planner, Coding, Research, etc.), integrating with Gmail/Calendar/GitHub through MCP. We also have a Security Agent and Evaluation Agent【62†L30-L39】【64†L75-L83】.” (Show Mermaid diagram or flow).
+Live Demo (2m):
+Study Flow: Ask VAHI to “help me study linear algebra”. Show planner making schedule, research agent summarizing, calendar events auto-added, etc.
+Coding Flow: “Help me with a Python bug.” Show codegen, debug, commit. Show final code and test success.
+Relax Mode: “Play focus music.” Switch to music player.
+Opportunity Search: “Any hackathons for computer science students?” Show search agent finding events.(Use our UI/console to demonstrate multi-agent results, cite sources.)
+Observability (30s): “This is the Agent Observatory. We track performance and correctness. For example, here we see our agents’ latencies and error rates. We also log each step for debugging【69†L51-L60】.” (Show sample dashboard snippet.)
+Security/Eval (30s): “We built guardrails: VAHI filters malicious prompts and checks outputs. The Evaluation Agent ensures answers are accurate (e.g. verifying code compiles)【64†L75-L83】【69†L51-L60】.” (Maybe show an alert “Injection blocked”).
+Conclusion (30s): “We are submitting as an AI Agents capstone. VAHI OS demonstrates multi-agent coordination, custom tools, security, observability, and deployability. Link to our code and demo is provided.”
+Throughout, overlay labels like “(Day 3: Memory)”, “(Day 4: Security)” to highlight course concepts. End with a slide listing deliverables: Kaggle writeup, code repo, video.
+Kaggle Submission Deliverables
+Kaggle Writeup: This document (≤2500 words, published as a Kaggle Notebooks writeup) under the chosen track. It includes title, architecture images (like our Mermaid charts and any screenshots), and references to course concepts (citing [62][64][69] as proof of research).
+Media Gallery: We will include:
+Cover image (e.g. an unsplash photo of a student with laptop, such as [52†L339-L343] “teenage student online education”【52†L339-L343】).
+Screenshots: UI chat, dashboard view, code snippet, etc.
+Any diagrams (we can convert Mermaid graphs to PNG and upload).
+Video: A ≤5min YouTube video following the above demo script. It will have voiceover, captured screen of the UI, and callouts linking to course topics (glowing text labels on screen: “Day 2: Tools”, “Day 5: Deploy”).
+Public Project Link: A link to our GitHub repo or live demo. We will deploy VAHI OS as a public web app (no auth needed beyond OAuth consent). If not feasible, we’ll link to a GitHub repo with clear setup instructions (README, architecture docs, sample queries). This fulfills the “interactive demo” requirement.
+Each deliverable will be referenced in the Kaggle writeup (e.g. “See live demo at [GitHub Repo]” or “Video link in Media Gallery”).
+Conclusion
+VAHI OS embodies the lessons of the VibeCoding Agents course: it uses multi-agent systems (ADK) with an orchestrator, custom MCP tools, long-term memory and skills, robust security (prompt-injection guards), and production observability. We prioritized features (Planner, Coding, GitHub, Gmail/Calendar, Voice UI, Dashboard) to maximize the “wow” factor in a live demo. The provided architecture diagrams and code examples (e.g. agent messages and skill YAML) demonstrate thoughtful design. Our documentation (README, ARCHITECTURE.md, etc.) completes the package.
+Sources: We based our design on course materials and best practices. For example, our orchestrator-and-agents approach aligns with Microsoft’s multi-agent reference architecture【62†L30-L39】, and we incorporate OWASP GenAI recommendations to prevent prompt injection【64†L75-L83】. Our emphasis on telemetry and audit trails follows emerging guidance on AI agent observability【69†L51-L60】. All key components are cited above. We believe VAHI OS, with its clear problem focus and sophisticated agent tech, will score highly in innovation, architecture, and implementation.
