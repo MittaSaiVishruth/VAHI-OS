@@ -3,6 +3,7 @@ import json
 import os
 from datetime import datetime
 from backend.config import DATABASE_PATH
+from backend.services.event_bus import emit_event
 
 def get_db_connection():
     conn = sqlite3.connect(DATABASE_PATH)
@@ -95,6 +96,27 @@ def init_db():
     conn.commit()
     conn.close()
     print("[Database] Schema initialized successfully.")
+
+    # 6. Artifacts Table
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS artifacts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        artifact_id TEXT UNIQUE,
+        title TEXT,
+        type TEXT,
+        generated_by_agent TEXT,
+        timestamp TEXT,
+        evaluation_score REAL,
+        tools_used TEXT,
+        provenance TEXT,
+        file_path TEXT,
+        metadata TEXT
+    )
+    """)
+    conn.commit()
+    conn.close()
 
 # Helper Functions for User Profile
 def get_user_profile():
@@ -204,7 +226,24 @@ def log_telemetry(session_id, agent_name, action, input_data=None, output_data=N
     conn.commit()
     conn.close()
     
-    # Trigger a real-time event notice if possible (will handle SSE in FastAPI)
+    # Emit a structured event for live frontend updates
+    try:
+        emit_event(
+            event_type="telemetry",
+            agent=agent_name,
+            action=action,
+            session_id=session_id,
+            details={
+                "telemetry_id": log_id,
+                "input_data": input_data,
+                "output_data": output_data,
+                "tokens_used": tokens_used,
+                "latency_ms": latency_ms,
+                "error_message": error_message,
+            }
+        )
+    except Exception:
+        pass
     return log_id
 
 def get_telemetry(limit=100):
@@ -259,6 +298,189 @@ def get_evaluation_logs(limit=50):
     rows = [dict(row) for row in cursor.fetchall()]
     conn.close()
     return rows
+
+
+# Artifacts helpers
+def add_artifact(artifact_id, title, a_type, generated_by_agent, timestamp, evaluation_score=None, tools_used=None, provenance=None, file_bytes=None, filename=None, metadata=None):
+    """
+    Add artifact to database and optionally save file to secure storage.
+    Uses file_safety module to ensure path safety and storage isolation.
+    """
+    from backend.services.file_safety import safe_write_file, sanitize_filename
+    
+    file_path = None
+    file_stored = False
+    
+    if file_bytes and filename:
+        try:
+            # Map artifact type to storage directory
+            type_map = {
+                "Study": "study",
+                "Assignments": "assignments",
+                "Code": "code",
+                "Reports": "reports",
+                "Career": "career",
+            }
+            storage_type = type_map.get(a_type, "reports")
+            
+            # Save file securely
+            safe_path, _ = safe_write_file(storage_type, filename, file_bytes)
+            file_path = safe_path
+            file_stored = True
+        except Exception as e:
+            print(f"[Artifacts] Failed to store file: {e}")
+            file_stored = False
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        "INSERT INTO artifacts (artifact_id, title, type, generated_by_agent, timestamp, evaluation_score, tools_used, provenance, file_path, metadata) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            artifact_id,
+            title,
+            a_type,
+            generated_by_agent,
+            timestamp,
+            evaluation_score,
+            json.dumps(tools_used) if tools_used else None,
+            json.dumps(provenance) if provenance else None,
+            file_path,
+            json.dumps(metadata) if metadata else None,
+        ),
+    )
+    aid = cursor.lastrowid
+    conn.commit()
+    conn.close()
+
+    # Emit event for frontend
+    try:
+        emit_event(
+            event_type="artifact_created",
+            agent=generated_by_agent,
+            action="CreateArtifact",
+            session_id=artifact_id,
+            details={
+                "artifact_id": artifact_id,
+                "title": title,
+                "type": a_type,
+                "file_stored": file_stored
+            }
+        )
+    except Exception:
+        pass
+
+    return aid
+
+
+def get_artifact_file_content(artifact_id: str) -> bytes:
+    """
+    Retrieve file content for an artifact from secure storage.
+    
+    Args:
+        artifact_id: The artifact ID
+        
+    Returns:
+        File content as bytes, or None if no file
+        
+    Raises:
+        FileNotFoundError: If file doesn't exist
+    """
+    artifact = get_artifact(artifact_id)
+    if not artifact or not artifact.get('file_path'):
+        raise FileNotFoundError(f"No file stored for artifact {artifact_id}")
+    
+    file_path = artifact['file_path']
+    if not os.path.exists(file_path):
+        raise FileNotFoundError(f"Artifact file not found: {file_path}")
+    
+    with open(file_path, 'rb') as f:
+        return f.read()
+
+
+def list_artifacts(limit=100, a_type=None):
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    if a_type and a_type.lower() != 'all':
+        cursor.execute("SELECT * FROM artifacts WHERE type = ? ORDER BY id DESC LIMIT ?", (a_type, limit))
+    else:
+        cursor.execute("SELECT * FROM artifacts ORDER BY id DESC LIMIT ?", (limit,))
+    rows = [dict(r) for r in cursor.fetchall()]
+    conn.close()
+    # parse json fields
+    for r in rows:
+        try:
+            if r.get('tools_used'):
+                r['tools_used'] = json.loads(r['tools_used'])
+        except:
+            pass
+        try:
+            if r.get('provenance'):
+                r['provenance'] = json.loads(r['provenance'])
+        except:
+            pass
+        try:
+            if r.get('metadata'):
+                r['metadata'] = json.loads(r['metadata'])
+        except:
+            pass
+    return rows
+
+
+def get_artifact(artifact_id):
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM artifacts WHERE artifact_id = ?", (artifact_id,))
+    row = cursor.fetchone()
+    conn.close()
+    if not row:
+        return None
+    r = dict(row)
+    try:
+        if r.get('tools_used'):
+            r['tools_used'] = json.loads(r['tools_used'])
+    except:
+        pass
+    try:
+        if r.get('provenance'):
+            r['provenance'] = json.loads(r['provenance'])
+    except:
+        pass
+    try:
+        if r.get('metadata'):
+            r['metadata'] = json.loads(r['metadata'])
+    except:
+        pass
+    return r
+
+
+def delete_artifact(artifact_id):
+    """
+    Delete artifact from database and remove file from secure storage.
+    
+    Args:
+        artifact_id: The artifact ID to delete
+        
+    Returns:
+        True if deleted, False if not found
+    """
+    art = get_artifact(artifact_id)
+    if not art:
+        return False
+    
+    # Remove file from secure storage if it exists
+    try:
+        if art.get('file_path') and os.path.exists(art['file_path']):
+            os.remove(art['file_path'])
+    except Exception as e:
+        print(f"[Artifacts] Error deleting file: {e}")
+    
+    # Remove from database
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM artifacts WHERE artifact_id = ?", (artifact_id,))
+    conn.commit()
+    conn.close()
+    return True
 
 # Initialize DB when imported or run
 if __name__ == "__main__":

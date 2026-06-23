@@ -93,6 +93,12 @@ class EvaluationAgent:
             tool_success_rate=tool_success_rate,
             notes=notes_str
         )
+        emit_event("evaluation", "EvaluationAgent", "GradeResponse", self.session_id, {
+            "accuracy": accuracy,
+            "hallucination_rate": hallucination_rate,
+            "tool_success_rate": tool_success_rate,
+            "notes": notes_str
+        })
         
         return {
             "accuracy": accuracy,

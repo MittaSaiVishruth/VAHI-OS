@@ -37,6 +37,11 @@ class SecurityAgent:
                     output_data={"block_reason": f"Matched pattern: {pattern}"},
                     error_message=f"Prompt injection pattern detected: {pattern}"
                 )
+                emit_event("security_event", "SecurityAgent", "PromptInjectionBlock", self.session_id, {
+                    "user_input": user_input,
+                    "pattern": pattern,
+                    "severity": "high"
+                })
                 return False, "Input flagged by VAHI OS Security Agent: Potential prompt injection detected."
         return True, None
         
@@ -66,6 +71,9 @@ class SecurityAgent:
                 input_data={"raw_len": len(agent_output)},
                 output_data={"redacted_items": redacted_count}
             )
+            emit_event("security_event", "SecurityAgent", "PIISanitization", self.session_id, {
+                "redacted_items": redacted_count
+            })
             
         return sanitized
         

@@ -16,6 +16,11 @@ class GmailAgent:
             input_data={"folder": "INBOX", "query": "assignment OR homework OR exam"},
             output_data={"emails_scanned": 12, "new_assignments_found": 1}
         )
+        emit_event("mcp_call", "GmailAgent", "CheckEmails", self.session_id, {
+            "service": "gmail",
+            "action": "list_emails",
+            "emails_scanned": 12
+        })
         
         # Simulated email content
         mock_email = {
@@ -41,6 +46,11 @@ class CalendarAgent:
             input_data={"title": title, "start": start_time, "end": end_time, "task_id": task_id},
             output_data={"schedule_id": sched_id, "success": True}
         )
+        emit_event("mcp_call", "CalendarAgent", "AddEvent", self.session_id, {
+            "service": "calendar",
+            "action": "add_event",
+            "schedule_id": sched_id
+        })
         return {"success": True, "schedule_id": sched_id}
 
 class GitHubAgent:
@@ -57,6 +67,12 @@ class GitHubAgent:
             input_data={"repo": repo_name, "file": file_name, "commit_msg": commit_message},
             output_data={"commit_sha": "a7b3c9df108e42f6ab321d5a7e6b8c", "status": "success"}
         )
+        emit_event("mcp_call", "GitHubAgent", "CommitCode", self.session_id, {
+            "service": "github",
+            "action": "commit_code",
+            "repo": repo_name,
+            "file": file_name
+        })
         return {
             "success": True,
             "commit_sha": "a7b3c9df108e42f6ab321d5a7e6b8c",
@@ -116,6 +132,11 @@ class SearchAgent:
             input_data={"query": query},
             output_data={"results_count": len(results)}
         )
+        emit_event("mcp_call", "SearchAgent", "WebSearch", self.session_id, {
+            "service": "web_search",
+            "action": "query",
+            "results_count": len(results)
+        })
         return results
 
 class YouTubeAgent:
@@ -151,4 +172,10 @@ class YouTubeAgent:
             input_data={"genre": genre},
             output_data=selected
         )
+        emit_event("mcp_call", "YouTubeAgent", "FetchPlaylist", self.session_id, {
+            "service": "youtube",
+            "action": "get_playlist",
+            "genre": genre,
+            "title": selected["title"]
+        })
         return selected

@@ -14,6 +14,7 @@ load_dotenv()
 # App settings
 PORT = int(os.getenv("PORT", 8000))
 DATABASE_PATH = os.getenv("DATABASE_PATH", "vahi_memory.db")
+ARTIFACTS_DIR = os.getenv("ARTIFACTS_DIR", "artifacts")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 SIMULATION_MODE = os.getenv("SIMULATION_MODE", "").lower() == "true" or not GEMINI_API_KEY

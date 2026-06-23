@@ -1,7 +1,9 @@
 import { useState, useEffect } from "react";
+import { useAgentStore } from "./store/useAgentStore";
 import ChatInterface from "./components/ChatInterface";
 import RelaxMode from "./components/RelaxMode";
 import ObservatoryDashboard from "./components/ObservatoryDashboard";
+import ArtifactsDashboard from "./components/ArtifactsDashboard";
 import AgentFlowVisualizer from "./components/AgentFlowVisualizer";
 import CodeWorkspace from "./components/CodeWorkspace";
 
@@ -12,6 +14,11 @@ export default function App() {
   const [activeSessionId] = useState(() => "vahi_session_" + Math.random().toString(36).substring(2, 9));
   const [lastTrace, setLastTrace] = useState(null);
   const [playlistInfo, setPlaylistInfo] = useState(null);
+  const initializeStream = useAgentStore((state) => state.initializeStream);
+
+  useEffect(() => {
+    initializeStream(BACKEND_URL);
+  }, [initializeStream]);
 
   // Student profile state
   const [profile, setProfile] = useState({
@@ -109,6 +116,19 @@ export default function App() {
           </button>
 
           <button
+            onClick={() => setActiveTab("artifacts")}
+            className={activeTab === "artifacts" ? "glow-btn" : "glow-btn-outline"}
+            style={{ width: "100%", justifyContent: "flex-start", padding: "12px 16px" }}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M12 2v6" />
+              <path d="M5 8v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8" />
+              <path d="M9 12h6" />
+            </svg>
+            <span>Artifacts</span>
+          </button>
+
+          <button
             onClick={() => setActiveTab("code")}
             className={activeTab === "code" ? "glow-btn" : "glow-btn-outline"}
             style={{ width: "100%", justifyContent: "flex-start", padding: "12px 16px" }}
@@ -181,7 +201,11 @@ export default function App() {
         )}
 
         {activeTab === "observatory" && (
-          <ObservatoryDashboard backendUrl={BACKEND_URL} />
+          <ObservatoryDashboard />
+        )}
+
+        {activeTab === "artifacts" && (
+          <ArtifactsDashboard />
         )}
 
         {activeTab === "code" && (

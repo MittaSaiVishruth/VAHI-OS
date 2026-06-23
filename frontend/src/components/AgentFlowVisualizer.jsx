@@ -11,7 +11,16 @@ export default function AgentFlowVisualizer({ trace }) {
     { sender: "Orchestrator", receiver: "EvaluationAgent", action: "EvaluateQuality" },
   ];
 
-  const activeTrace = trace && trace.length > 0 ? trace : defaultTrace;
+  const normalizeTraceNode = (node) => {
+    if (!node) return { sender: "Unknown", receiver: "Unknown", action: "unknown" };
+    return {
+      sender: node.sender || node.agent || "User",
+      receiver: node.receiver || node.agent || node.target || "Orchestrator",
+      action: node.action || node.details?.action || node.type || "Execute",
+    };
+  };
+
+  const activeTrace = trace && trace.length > 0 ? trace.map(normalizeTraceNode) : defaultTrace;
 
   // Render a beautiful pipeline map
   return (

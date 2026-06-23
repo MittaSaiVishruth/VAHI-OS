@@ -3,6 +3,8 @@ import uuid
 import json
 from backend.config import get_gemini_model, SIMULATION_MODE
 from backend.services.memory_db import log_telemetry
+from backend.services.memory_db import add_artifact
+from backend.services.event_bus import emit_event
 from backend.agents.security import SecurityAgent
 from backend.agents.evaluation import EvaluationAgent
 from backend.agents.memory_agent import MemoryAgent
@@ -27,6 +29,7 @@ class OrchestratorAgent:
         trace = [] # A2A trace for visualization
         
         # 1. Security Check (Input Safety)
+        emit_event("agent_started", "Orchestrator", "StartSecurityCheck", self.session_id, {"query": user_query})
         is_safe, block_msg = self.security.check_input_safety(user_query)
         trace.append({
             "sender": "User",
@@ -35,6 +38,7 @@ class OrchestratorAgent:
             "status": "success" if is_safe else "blocked",
             "timestamp": time.time()
         })
+        emit_event("security_event", "SecurityAgent", "SafetyCheckInput", self.session_id, {"result": "passed" if is_safe else "blocked"})
         
         if not is_safe:
             return {
@@ -46,6 +50,7 @@ class OrchestratorAgent:
             }
             
         # 2. Get Context from Memory
+        emit_event("agent_started", "MemoryAgent", "FetchContext", self.session_id, {})
         context = self.memory.get_context_for_llm()
         trace.append({
             "sender": "Orchestrator",
@@ -54,6 +59,7 @@ class OrchestratorAgent:
             "status": "success",
             "timestamp": time.time()
         })
+        emit_event("memory_retrieval", "MemoryAgent", "FetchContext", self.session_id, {"source": "profile+tasks+schedules"})
         
         # 3. Intent Classification
         intent = self._classify_intent(user_query)
@@ -65,6 +71,7 @@ class OrchestratorAgent:
             "metadata": {"intent": intent},
             "timestamp": time.time()
         })
+        emit_event("agent_status", "Orchestrator", "ClassifyIntent", self.session_id, {"intent": intent})
         
         # 4. Routing to Specialized Agents
         agent_res = None
@@ -120,6 +127,7 @@ class OrchestratorAgent:
             "status": "success",
             "timestamp": time.time()
         })
+        emit_event("a2a_communication", "Orchestrator", "ExecuteAgentTask", self.session_id, {"target_agent": target_agent, "intent": intent})
         
         # 5. Sanitize Output (PII Filter)
         sanitized_answer = self.security.sanitize_output(answer)
@@ -130,6 +138,7 @@ class OrchestratorAgent:
             "status": "success",
             "timestamp": time.time()
         })
+        emit_event("agent_completed", target_agent, "TaskCompleted", self.session_id, {"status": "success", "response_length": len(sanitized_answer)})
         
         # Log telemetry in DB for Orchestrator trace
         latency = int((time.time() - start_time) * 1000)
@@ -158,7 +167,53 @@ class OrchestratorAgent:
             "metadata": eval_metrics,
             "timestamp": time.time()
         })
-        
+        # Optionally persist an artifact for completed executions (non-general intents)
+        try:
+            import uuid
+            if intent and intent != "general":
+                artifact_id = str(uuid.uuid4())
+                title = f"{intent.capitalize()} result - {artifact_id[:8]}"
+                a_type = "Reports"
+                if intent == "study_plan":
+                    a_type = "Study"
+                elif intent == "coding":
+                    a_type = "Code"
+                elif intent == "search":
+                    a_type = "Reports"
+                elif intent == "relax":
+                    a_type = "Study"
+
+                # Prepare file content
+                content_bytes = None
+                filename = None
+                provenance = {
+                    "agent_name": target_agent,
+                    "mcp_calls": []
+                }
+                if code_output and code_output.get('code'):
+                    filename = f"{artifact_id}_code.py"
+                    content_bytes = code_output['code'].encode('utf-8')
+                else:
+                    # save answer text
+                    filename = f"{artifact_id}_result.txt"
+                    content_bytes = sanitized_answer.encode('utf-8')
+
+                add_artifact(
+                    artifact_id=artifact_id,
+                    title=title,
+                    a_type=a_type,
+                    generated_by_agent=target_agent or "Orchestrator",
+                    timestamp=__import__('datetime').datetime.now().isoformat(),
+                    evaluation_score=(eval_metrics.get('score') if isinstance(eval_metrics, dict) else None),
+                    tools_used=(agent_res.keys() if isinstance(agent_res, dict) else None),
+                    provenance=provenance,
+                    file_bytes=content_bytes,
+                    filename=filename,
+                    metadata={"intent": intent}
+                )
+        except Exception:
+            pass
+
         return {
             "answer": sanitized_answer,
             "session_id": self.session_id,
