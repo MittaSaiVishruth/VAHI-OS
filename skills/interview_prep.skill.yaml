@@ -1,0 +1,20 @@
+name: interview_prep
+version: 1.0
+description: "Help students prepare for interviews with question drills, answer strategies, and technical review."
+inputs:
+  - role: "Target job role or field."
+  - focus_topics: "Key areas to practice or review."
+outputs:
+  - practice_questions: "List of interview questions with model answers."
+  - study_plan: "Suggested preparation topics and resources."
+  - confidence: "Estimated readiness level."
+steps:
+  - "Understand the target role and student background."
+  - "Create practice questions aligned with the topic."
+  - "Provide structured answers and tips."
+  - "Recommend follow-up study resources."
+evaluation_criteria:
+  - "Are questions relevant to the role?"
+  - "Do answers include reasoning and examples?"
+  - "Is readiness guidance practical?"
+fallback_behavior: "When role details are missing, ask clarifying questions before generating a prep plan."

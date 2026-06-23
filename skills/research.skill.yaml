@@ -1,0 +1,20 @@
+name: research
+version: 1.0
+description: "Collect study resources, summarize research findings, and produce citations for student topics."
+inputs:
+  - topic: "The research subject or question."
+  - scope: "Optional scope or target audience."
+outputs:
+  - summaries: "Concise research summaries with links." 
+  - citations: "Source title, URL, and relevance note."
+  - recommendation: "Next steps for deeper study."
+steps:
+  - "Identify the user's research objective."
+  - "Search available knowledge and web sources."
+  - "Summarize findings with source attribution."
+  - "Recommend follow-up resources or learning materials."
+evaluation_criteria:
+  - "Are sources clearly cited?"
+  - "Is the summary directly relevant to the topic?"
+  - "Is the recommendation realistic for a student?"
+fallback_behavior: "Provide a safe answer using known references and note when external data is unavailable."

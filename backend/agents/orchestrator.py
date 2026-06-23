@@ -205,7 +205,7 @@ class OrchestratorAgent:
                     generated_by_agent=target_agent or "Orchestrator",
                     timestamp=__import__('datetime').datetime.now().isoformat(),
                     evaluation_score=(eval_metrics.get('score') if isinstance(eval_metrics, dict) else None),
-                    tools_used=(agent_res.keys() if isinstance(agent_res, dict) else None),
+                    tools_used=(list(agent_res.keys()) if isinstance(agent_res, dict) else None),
                     provenance=provenance,
                     file_bytes=content_bytes,
                     filename=filename,

@@ -1,0 +1,20 @@
+name: resume_review
+version: 1.0
+description: "Review a student's resume for clarity, strengths, and suitability for internships or academic applications."
+inputs:
+  - resume_text: "Plain text version of the resume content."
+  - career_focus: "Target internship or role area."
+outputs:
+  - feedback: "Specific recommendations to improve resume formatting and messaging."
+  - strengths: "Highlighted resume strengths relevant to the target role."
+  - improvement_areas: "Key opportunities to make the resume stronger."
+steps:
+  - "Parse the resume content and identify core strengths."
+  - "Evaluate wording and structure for clarity and impact."
+  - "Assess alignment to the desired career focus."
+  - "Provide prioritized improvement bullets."
+evaluation_criteria:
+  - "Are recommendations specific and actionable?"
+  - "Does the review preserve the student's accomplishments?"
+  - "Is the resume advice aligned with the target role?"
+fallback_behavior: "Ask for the missing resume section or role focus when details are incomplete."

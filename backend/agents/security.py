@@ -1,5 +1,6 @@
 import re
 from backend.services.memory_db import log_telemetry
+from backend.services.event_bus import emit_event
 
 # Suspicious keywords for prompt injection attempts
 INJECTION_KEYWORDS = [

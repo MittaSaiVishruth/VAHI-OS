@@ -1,0 +1,18 @@
+name: study_planning
+version: 1.0
+description: "Generate student study plans, breakdown assignments into study sessions, and schedule focus blocks."
+inputs:
+  - query: "Natural language study request or assignment description."
+outputs:
+  - roadmap: "Structured study plan with topics, milestones, and suggested sessions."
+  - task_summary: "Targeted task metadata including subject, due date, and estimated hours."
+steps:
+  - "Analyze the user's request and student profile context."
+  - "Decompose the work into concrete study objectives."
+  - "Create a roadmap with schedule slots and key milestones."
+  - "Persist tasks and calendar events as artifacts."
+evaluation_criteria:
+  - "Does the plan directly address the requested study topic?"
+  - "Are milestones measurable and timeboxed?"
+  - "Does the output include a clear completion target?"
+fallback_behavior: "When uncertain, fall back to a conservative study plan and ask for clarification."

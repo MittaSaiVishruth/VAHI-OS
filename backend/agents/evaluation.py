@@ -1,6 +1,7 @@
 import json
 import re
 from backend.config import get_gemini_model, SIMULATION_MODE
+from backend.services.event_bus import emit_event
 from backend.services.memory_db import log_evaluation
 
 class EvaluationAgent:

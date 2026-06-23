@@ -1,0 +1,21 @@
+name: assignment_analysis
+version: 1.0
+description: "Analyze assignment prompts and generate structured task metadata, next steps, and risk assessment."
+inputs:
+  - assignment_text: "The assignment description or project brief."
+outputs:
+  - task_title: "Clear assignment title."
+  - subject: "Discipline or course name."
+  - due_date: "Estimated target completion date."
+  - estimated_hours: "Time estimate for completion."
+  - action_items: "List of next actions to make progress."
+steps:
+  - "Extract the assignment objective and constraints."
+  - "Classify subject matter and due date urgency."
+  - "Produce a prioritized action list."
+  - "Highlight risks and missing requirements."
+evaluation_criteria:
+  - "Is the output grounded in the original assignment text?"
+  - "Are action items specific and actionable?"
+  - "Does it include a realistic due date or estimate?"
+fallback_behavior: "Request more details when the prompt lacks key assignment constraints."

@@ -1,0 +1,20 @@
+name: github_review
+version: 1.0
+description: "Summarize repository health, documentation quality, and code review readiness from a GitHub repo snapshot."
+inputs:
+  - repo_path: "Local or repository path to inspect."
+  - focus: "Specific code area or documentation section to review."
+outputs:
+  - health_summary: "High-level assessment of repo quality and readiness."
+  - improvement_areas: "Key recommendations for better structure or docs."
+  - next_steps: "Concrete next actions for repo improvements."
+steps:
+  - "Review README and project documentation."
+  - "Inspect repository structure and sample code files."
+  - "Evaluate the repo's fitness for student presentation or demo."
+  - "Return prioritized recommendations."
+evaluation_criteria:
+  - "Is the repo assessment actionable?"
+  - "Does it surface documentation and deployment gaps?"
+  - "Is the review tailored to student productivity workflows?"
+fallback_behavior: "If repository contents are incomplete, highlight the missing sections and ask for a focused path to inspect."

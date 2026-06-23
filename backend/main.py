@@ -1,7 +1,9 @@
 import os
+import io
 import json
+import mimetypes
 import asyncio
-from fastapi import FastAPI, HTTPException, UploadFile, File, Form
+from fastapi import FastAPI, HTTPException, UploadFile, File, Form, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import Optional
@@ -15,6 +17,7 @@ from backend.services.memory_db import (
     get_schedules,
     get_telemetry,
     get_evaluation_logs,
+    get_evaluation_dashboard_stats,
     log_telemetry,
     add_artifact,
     list_artifacts,
@@ -25,14 +28,32 @@ from backend.services.memory_db import (
 from backend.services.event_bus import subscribe_events, unsubscribe_events
 from backend.services.tools import parse_resume_pdf, run_code_sandbox
 from backend.services.file_safety import safe_list_files, get_artifact_dir
+from backend.services.skill_loader import list_skills, get_skill
 from backend.agents.orchestrator import OrchestratorAgent
 from backend.mcp.filesystem import FilesystemMCPServer
+from backend.mcp.github import GitHubMCPServer
+from backend.mcp.search import SearchMCPServer
+from backend.mcp.youtube import YouTubeMCPServer
+from backend.mcp.local_knowledge import LocalKnowledgeMCPServer
+from backend.mcp.gateway import MCPGateway
 from fastapi.responses import StreamingResponse, FileResponse
 
 app = FastAPI(title="VAHI OS Backend", version="1.0.0")
 
-# Filesystem MCP Server instance
+# MCP Server instances
 fs_mcp = FilesystemMCPServer()
+
+def build_mcp_gateway(session_id: Optional[str] = None) -> MCPGateway:
+    return MCPGateway(
+        servers={
+            "filesystem": fs_mcp,
+            "github": GitHubMCPServer(session_id=session_id),
+            "search": SearchMCPServer(session_id=session_id),
+            "youtube": YouTubeMCPServer(session_id=session_id),
+            "local_knowledge": LocalKnowledgeMCPServer(session_id=session_id),
+        },
+        session_id=session_id,
+    )
 
 # Setup CORS middleware
 app.add_middleware(
@@ -73,11 +94,17 @@ async def chat(request: ChatRequest):
 
 @app.get("/api/auth/google/login")
 async def google_login():
-    pass
+    return {
+        "success": False,
+        "message": "Google login is not configured. Set up OAuth credentials to enable this feature."
+    }
 
 @app.get("/api/auth/google/callback")
 async def google_callback():
-    pass
+    return {
+        "success": False,
+        "message": "Google callback is not configured. Enable OAuth callback handling in your deployment."
+    }
 
 @app.get("/api/profile")
 def get_profile():
@@ -156,13 +183,14 @@ def get_telemetry_logs(limit: int = 50):
 
 @app.get("/api/evaluations")
 def get_eval_logs(limit: int = 50):
-    return get_evaluation_logs(limit)
+    """Returns recent evaluation logs with aggregated statistics for dashboard."""
+    return get_evaluation_dashboard_stats(limit)
 
 
 # Artifacts API
 @app.get("/api/artifacts")
-def api_list_artifacts(limit: int = 100, type: Optional[str] = "all"):
-    return list_artifacts(limit=limit, a_type=type)
+def api_list_artifacts(limit: int = 100, artifact_type: Optional[str] = Query("all", alias="type")):
+    return list_artifacts(limit=limit, a_type=artifact_type)
 
 
 @app.get("/api/artifacts/{artifact_id}")
@@ -187,17 +215,34 @@ def api_download_artifact(artifact_id: str):
 
 @app.get("/api/artifacts/{artifact_id}/file")
 def api_get_artifact_file(artifact_id: str):
-    """Serve artifact file for inline viewing (not download)."""
+    """Serve artifact file metadata and inline content for viewing."""
     try:
-        content = get_artifact_file_content(artifact_id)
-        # Try to determine mimetype
+        content_bytes = get_artifact_file_content(artifact_id)
         art = get_artifact(artifact_id)
-        filename = os.path.basename(art.get('file_path', 'file.bin')) if art else 'file.bin'
-        return FileResponse(
-            content=content,
-            filename=filename,
-            media_type="application/octet-stream"
-        )
+        if not art:
+            raise FileNotFoundError("Artifact metadata not found")
+
+        filename = os.path.basename(art.get('file_path', 'file.bin'))
+        mimetype, _ = mimetypes.guess_type(filename)
+        if not mimetype:
+            mimetype = "application/octet-stream"
+
+        try:
+            content_text = content_bytes.decode("utf-8")
+            is_binary = False
+        except UnicodeDecodeError:
+            import base64
+            content_text = f"[BINARY - base64]\n{base64.b64encode(content_bytes).decode('ascii')}"
+            is_binary = True
+
+        return {
+            "artifact_id": artifact_id,
+            "filename": filename,
+            "media_type": mimetype,
+            "content": content_text,
+            "is_binary": is_binary,
+            "size": len(content_bytes)
+        }
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Artifact file not found")
     except Exception as e:
@@ -205,7 +250,7 @@ def api_get_artifact_file(artifact_id: str):
 
 
 @app.post("/api/artifacts")
-async def api_create_artifact(title: str = Form(...), type: str = Form(...), generated_by_agent: str = Form(...), evaluation_score: Optional[float] = Form(None), tools_used: Optional[str] = Form(None), provenance: Optional[str] = Form(None), file: UploadFile = File(None)):
+async def api_create_artifact(title: str = Form(...), artifact_type: str = Form(..., alias="type"), generated_by_agent: str = Form(...), evaluation_score: Optional[float] = Form(None), tools_used: Optional[str] = Form(None), provenance: Optional[str] = Form(None), file: UploadFile = File(None)):
     try:
         import uuid
         artifact_id = str(uuid.uuid4())
@@ -219,7 +264,7 @@ async def api_create_artifact(title: str = Form(...), type: str = Form(...), gen
         aid = add_artifact(
             artifact_id=artifact_id,
             title=title,
-            a_type=type,
+            a_type=artifact_type,
             generated_by_agent=generated_by_agent,
             timestamp=timestamp,
             evaluation_score=evaluation_score,
@@ -265,6 +310,48 @@ async def mcp_call_filesystem_tool(request: MCPToolCall):
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+class MCPGatewayCall(BaseModel):
+    tool_name: str
+    arguments: dict
+
+
+@app.get("/api/mcp/servers")
+def api_list_mcp_servers(session_id: Optional[str] = None):
+    gateway = build_mcp_gateway(session_id=session_id)
+    return gateway.list_tools()
+
+
+@app.get("/api/mcp/tools")
+def api_list_mcp_tools(session_id: Optional[str] = None):
+    gateway = build_mcp_gateway(session_id=session_id)
+    return gateway.list_tools()
+
+
+@app.post("/api/mcp/call")
+async def api_call_mcp_tool(request: MCPGatewayCall, session_id: Optional[str] = None):
+    try:
+        gateway = build_mcp_gateway(session_id=session_id)
+        response = await gateway.call_tool(request.tool_name, request.arguments)
+        return response
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/skills")
+def api_list_skills():
+    return list_skills()
+
+
+@app.get("/api/skills/{skill_name}")
+def api_get_skill(skill_name: str):
+    skill = get_skill(skill_name)
+    if not skill:
+        raise HTTPException(status_code=404, detail="Skill not found")
+    return skill
 
 
 @app.get("/api/storage/artifacts/{artifact_type}")

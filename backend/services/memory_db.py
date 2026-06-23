@@ -300,6 +300,46 @@ def get_evaluation_logs(limit=50):
     return rows
 
 
+def get_evaluation_dashboard_stats(limit=50):
+    """Returns evaluation metrics with aggregated statistics for dashboard display."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    
+    # Get recent evaluation records
+    cursor.execute(
+        """
+        SELECT el.*, tl.agent_name, tl.action, tl.timestamp 
+        FROM evaluation_logs el 
+        JOIN telemetry_logs tl ON el.telemetry_log_id = tl.id 
+        ORDER BY el.id DESC LIMIT ?
+        """,
+        (limit,)
+    )
+    rows = [dict(row) for row in cursor.fetchall()]
+    
+    # Calculate aggregated statistics
+    if rows:
+        avg_accuracy = sum(r.get('accuracy', 0) for r in rows) / len(rows)
+        avg_hallucination = sum(r.get('hallucination_rate', 0) for r in rows) / len(rows)
+        avg_tool_success = sum(r.get('tool_success_rate', 1.0) for r in rows) / len(rows)
+    else:
+        avg_accuracy = avg_hallucination = 0.0
+        avg_tool_success = 1.0
+    
+    conn.close()
+    
+    return {
+        "records": rows,
+        "stats": {
+            "avg_accuracy": round(avg_accuracy, 3),
+            "avg_hallucination_rate": round(avg_hallucination, 3),
+            "avg_tool_success_rate": round(avg_tool_success, 3),
+            "total_evaluations": len(rows),
+            "overall_score": round(avg_accuracy * (1 - avg_hallucination) * avg_tool_success, 3)
+        }
+    }
+
+
 # Artifacts helpers
 def add_artifact(artifact_id, title, a_type, generated_by_agent, timestamp, evaluation_score=None, tools_used=None, provenance=None, file_bytes=None, filename=None, metadata=None):
     """
@@ -313,7 +353,7 @@ def add_artifact(artifact_id, title, a_type, generated_by_agent, timestamp, eval
     
     if file_bytes and filename:
         try:
-            # Map artifact type to storage directory
+            # Map artifact type to storage directory safely and normalize case
             type_map = {
                 "Study": "study",
                 "Assignments": "assignments",
@@ -321,8 +361,10 @@ def add_artifact(artifact_id, title, a_type, generated_by_agent, timestamp, eval
                 "Reports": "reports",
                 "Career": "career",
             }
-            storage_type = type_map.get(a_type, "reports")
-            
+            storage_type = type_map.get(a_type) or type_map.get(a_type.title()) or a_type.lower()
+            if storage_type not in ["study", "assignments", "code", "reports", "career"]:
+                storage_type = "reports"
+
             # Save file securely
             safe_path, _ = safe_write_file(storage_type, filename, file_bytes)
             file_path = safe_path
@@ -401,7 +443,8 @@ def list_artifacts(limit=100, a_type=None):
     conn = get_db_connection()
     cursor = conn.cursor()
     if a_type and a_type.lower() != 'all':
-        cursor.execute("SELECT * FROM artifacts WHERE type = ? ORDER BY id DESC LIMIT ?", (a_type, limit))
+        # Normalize artifact type for case-insensitive filtering
+        cursor.execute("SELECT * FROM artifacts WHERE LOWER(type) = LOWER(?) ORDER BY id DESC LIMIT ?", (a_type, limit))
     else:
         cursor.execute("SELECT * FROM artifacts ORDER BY id DESC LIMIT ?", (limit,))
     rows = [dict(r) for r in cursor.fetchall()]

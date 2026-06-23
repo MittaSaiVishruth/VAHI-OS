@@ -1,6 +1,7 @@
 import json
 import urllib.parse
 from backend.services.memory_db import log_telemetry, add_schedule, add_task
+from backend.services.event_bus import emit_event
 
 class GmailAgent:
     def __init__(self, session_id="session_default"):

@@ -1,0 +1,20 @@
+name: code_review
+version: 1.0
+description: "Review code for correctness, style, and security issues in student projects."
+inputs:
+  - path: "Repository-relative code file path."
+  - code: "Optional raw code content."
+outputs:
+  - issues: "List of code issues identified."
+  - recommendations: "Suggested improvements for structure, tests, or maintainability."
+  - confidence: "Estimated review confidence rating."
+steps:
+  - "Inspect the code or file path."
+  - "Evaluate for correctness, readability, and security." 
+  - "Document high-priority issues and low-risk refinements." 
+  - "Return a concise review summary."
+evaluation_criteria:
+  - "Does the review identify actionable issues?"
+  - "Is the feedback specific to the code sample?"
+  - "Does it avoid vague or generic advice?"
+fallback_behavior: "When code cannot be analyzed, describe the visible file structure and request further context."
