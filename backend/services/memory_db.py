@@ -118,6 +118,22 @@ def init_db():
     conn.commit()
     conn.close()
 
+    # 7. Chat Messages Table
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS chat_messages (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        sender TEXT NOT NULL,
+        text TEXT NOT NULL,
+        intent TEXT,
+        eval_metrics TEXT,
+        timestamp TEXT NOT NULL
+    )
+    """)
+    conn.commit()
+    conn.close()
+
 # Helper Functions for User Profile
 def get_user_profile():
     conn = get_db_connection()
@@ -524,6 +540,40 @@ def delete_artifact(artifact_id):
     conn.commit()
     conn.close()
     return True
+
+# Chat History Helpers
+def add_chat_message(sender, text, intent=None, eval_metrics=None):
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    timestamp = datetime.now().isoformat()
+    cursor.execute(
+        "INSERT INTO chat_messages (sender, text, intent, eval_metrics, timestamp) VALUES (?, ?, ?, ?, ?)",
+        (sender, text, intent, json.dumps(eval_metrics) if eval_metrics else None, timestamp)
+    )
+    msg_id = cursor.lastrowid
+    conn.commit()
+    conn.close()
+    return msg_id
+
+def get_chat_history(limit=50):
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM (SELECT * FROM chat_messages ORDER BY id DESC LIMIT ?) ORDER BY id ASC", (limit,))
+    rows = [dict(r) for r in cursor.fetchall()]
+    conn.close()
+    for r in rows:
+        try:
+            if r.get('eval_metrics'):
+                r['eval_metrics'] = json.loads(r['eval_metrics'])
+        except:
+            pass
+        try:
+            dt = datetime.fromisoformat(r['timestamp'])
+            # Match the UI timestamp format (e.g., 2:30:15 PM)
+            r['timestamp'] = dt.strftime('%I:%M:%S %p').lstrip('0')
+        except:
+            pass
+    return rows
 
 # Initialize DB when imported or run
 if __name__ == "__main__":

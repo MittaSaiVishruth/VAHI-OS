@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useAgentStore } from "../store/useAgentStore";
 import SecurityDashboard from "./SecurityDashboard";
 import EvaluationDashboard from "./EvaluationDashboard";
@@ -28,6 +28,22 @@ export default function ObservatoryDashboard() {
       activeAgents,
     };
   }, [events, agents]);
+
+  const [demoLoading, setDemoLoading] = useState(false);
+
+  const triggerDemo = async (scenario) => {
+    setDemoLoading(true);
+    try {
+      await fetch("http://localhost:8000/api/demo/trigger", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scenario })
+      });
+    } catch (e) {
+      console.error("Demo trigger failed", e);
+    }
+    setDemoLoading(false);
+  };
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>

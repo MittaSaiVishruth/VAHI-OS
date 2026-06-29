@@ -13,11 +13,29 @@ export default function ChatInterface({ activeSessionId, onNewResponse, onProfil
   const [isUploading, setIsUploading] = useState(false);
   const [uploadStatus, setUploadStatus] = useState(null);
   const [alertInfo, setAlertInfo] = useState(null);
+  const [isTyping, setIsTyping] = useState(false);
   const messagesEndRef = useRef(null);
 
   useEffect(() => {
+    const fetchHistory = async () => {
+      try {
+        const res = await fetch(`${backendUrl}/api/chat/history`);
+        if (res.ok) {
+          const history = await res.json();
+          if (history && history.length > 0) {
+            setMessages(history);
+          }
+        }
+      } catch (err) {
+        console.error("Failed to load chat history:", err);
+      }
+    };
+    fetchHistory();
+  }, [backendUrl]);
+
+  useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+  }, [messages, isTyping]);
 
   // Web Speech API Initialization
   const handleVoiceToggle = () => {
@@ -71,6 +89,7 @@ export default function ChatInterface({ activeSessionId, onNewResponse, onProfil
       ...prev,
       { sender: "user", text: userText, timestamp: new Date().toLocaleTimeString() },
     ]);
+    setIsTyping(true);
 
     try {
       const response = await fetch(`${backendUrl}/api/chat`, {
@@ -96,7 +115,10 @@ export default function ChatInterface({ activeSessionId, onNewResponse, onProfil
           text: data.answer, 
           timestamp: new Date().toLocaleTimeString(),
           intent: data.intent,
-          eval_metrics: data.evaluation
+          eval_metrics: data.evaluation,
+          trace: data.trace,
+          latency_ms: data.latency_ms,
+          agent_data: data.agent_response_data
         },
       ]);
       
@@ -109,6 +131,8 @@ export default function ChatInterface({ activeSessionId, onNewResponse, onProfil
         ...prev,
         { sender: "vahi", text: "Error: Could not connect to backend server. Make sure the FastAPI service is running.", timestamp: new Date().toLocaleTimeString() },
       ]);
+    } finally {
+      setIsTyping(false);
     }
   };
 
@@ -270,9 +294,46 @@ export default function ChatInterface({ activeSessionId, onNewResponse, onProfil
                   </span>
                 </div>
               )}
+
+              {/* Explainability Trace (Priority 3) */}
+              {(m.trace || m.latency_ms || m.agent_data) && (
+                <details style={{ marginTop: "12px", borderTop: "1px solid rgba(255, 255, 255, 0.05)", paddingTop: "8px", fontSize: "0.8rem", color: "var(--color-text-muted)" }}>
+                  <summary style={{ cursor: "pointer", fontWeight: 500, color: "var(--accent-purple)", outline: "none" }}>
+                    View Reasoning Trace {m.latency_ms ? `(${m.latency_ms}ms)` : ""}
+                  </summary>
+                  <div style={{ marginTop: "8px", display: "flex", flexDirection: "column", gap: "6px", background: "rgba(0,0,0,0.2)", padding: "10px", borderRadius: "8px" }}>
+                    {m.trace && m.trace.map((t, i) => (
+                      <div key={i} style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                        <span style={{ color: "var(--accent-cyan)" }}>{t.sender}</span>
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+                        <span style={{ color: "var(--accent-emerald)" }}>{t.receiver}</span>
+                        <span style={{ fontSize: "0.7rem", border: "1px solid var(--border-subtle)", padding: "2px 4px", borderRadius: "4px" }}>{t.action}</span>
+                      </div>
+                    ))}
+                    {m.agent_data && m.agent_data.tools_used && (
+                      <div style={{ marginTop: "4px" }}>
+                        <span style={{ color: "var(--accent-orange)" }}>Tools executed: </span>
+                        {m.agent_data.tools_used.join(", ")}
+                      </div>
+                    )}
+                  </div>
+                </details>
+              )}
             </div>
           </div>
         ))}
+        {isTyping && (
+          <div style={{
+            alignSelf: "flex-start",
+            padding: "12px 16px",
+            color: "var(--accent-cyan)",
+            fontSize: "0.9rem",
+            fontStyle: "italic",
+            animation: "pulseGlow 1.5s infinite"
+          }}>
+            VAHI is processing your request...
+          </div>
+        )}
         <div ref={messagesEndRef} />
       </div>
 
