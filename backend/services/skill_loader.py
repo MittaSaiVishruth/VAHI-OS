@@ -2,7 +2,7 @@ from pathlib import Path
 import yaml
 from typing import List, Dict, Any, Optional
 
-SKILLS_DIR = Path(__file__).resolve().parent.parent / "skills"
+SKILLS_DIR = Path(__file__).resolve().parent.parent.parent / "skills"
 
 
 def _read_skill_file(path: Path) -> Optional[Dict[str, Any]]:
