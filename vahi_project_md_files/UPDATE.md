@@ -2,6 +2,10 @@
 
 # VAHI OS – Top 1 Roadmap
 
+> [!IMPORTANT]
+> **UX Issue Note**: problem in ux fix info forwareded
+> The detailed implementation plan has been compiled for the next contributor in [IMPLEMENTATION_PLAN.md](file:///c:/Users/avita/VAHI-OS/vahi_project_md_files/IMPLEMENTATION_PLAN.md).
+
 ## Objective
 
 The core architecture of VAHI OS is already implemented. The remaining work is focused on transforming the project into a polished, production-ready AI Operating System capable of competing for first place.
