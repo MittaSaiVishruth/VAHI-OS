@@ -140,6 +140,12 @@ class OrchestratorAgent:
         })
         emit_event("agent_completed", target_agent, "TaskCompleted", self.session_id, {"status": "success", "response_length": len(sanitized_answer)})
         
+        # 6. Memory Extraction (Background Fact Update)
+        try:
+            self.memory.extract_and_store_facts(user_query, sanitized_answer)
+        except Exception as e:
+            print("[Orchestrator] Memory extraction error:", e)
+        
         # Log telemetry in DB for Orchestrator trace
         latency = int((time.time() - start_time) * 1000)
         log_id = log_telemetry(

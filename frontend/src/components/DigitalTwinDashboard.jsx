@@ -4,19 +4,28 @@ export default function DigitalTwinDashboard({ backendUrl = "http://localhost:80
   const [profile, setProfile] = useState(null);
   const [tasks, setTasks] = useState([]);
   const [artifacts, setArtifacts] = useState([]);
+  const [streak, setStreak] = useState(0);
+  const [deadlines, setDeadlines] = useState([]);
+  const [continueSuggestion, setContinueSuggestion] = useState(null);
 
   useEffect(() => {
     const fetchTwinData = async () => {
       try {
-        const [profileRes, tasksRes, artifactsRes] = await Promise.all([
+        const [profileRes, tasksRes, artifactsRes, streakRes, deadlinesRes, continueRes] = await Promise.all([
           fetch(`${backendUrl}/api/profile`),
           fetch(`${backendUrl}/api/tasks`),
-          fetch(`${backendUrl}/api/artifacts?limit=10`)
+          fetch(`${backendUrl}/api/artifacts?limit=10`),
+          fetch(`${backendUrl}/api/twin/streak`),
+          fetch(`${backendUrl}/api/twin/deadlines`),
+          fetch(`${backendUrl}/api/twin/continue`)
         ]);
 
         if (profileRes.ok) setProfile(await profileRes.json());
         if (tasksRes.ok) setTasks(await tasksRes.json());
         if (artifactsRes.ok) setArtifacts(await artifactsRes.json());
+        if (streakRes.ok) { const d = await streakRes.json(); setStreak(d.streak || 0); }
+        if (deadlinesRes.ok) setDeadlines(await deadlinesRes.json());
+        if (continueRes.ok) { const d = await continueRes.json(); if (d.session_id) setContinueSuggestion(d); }
       } catch (err) {
         console.error("Failed to load Digital Twin data:", err);
       }
@@ -93,7 +102,7 @@ export default function DigitalTwinDashboard({ backendUrl = "http://localhost:80
             </svg>
             Productivity Pulse
           </h3>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "12px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "12px" }}>
             <div style={{ background: "rgba(168, 85, 247, 0.1)", padding: "12px", borderRadius: "8px" }}>
               <div style={{ fontSize: "1.5rem", fontWeight: 700, color: "var(--accent-purple)" }}>{activeTasks.length}</div>
               <div style={{ fontSize: "0.75rem", color: "var(--color-text-muted)" }}>Active Projects</div>
@@ -106,9 +115,52 @@ export default function DigitalTwinDashboard({ backendUrl = "http://localhost:80
               <div style={{ fontSize: "1.5rem", fontWeight: 700, color: "var(--accent-orange)" }}>{artifacts.length}</div>
               <div style={{ fontSize: "0.75rem", color: "var(--color-text-muted)" }}>Artifacts Built</div>
             </div>
+            <div style={{ background: "rgba(6, 182, 212, 0.1)", padding: "12px", borderRadius: "8px" }}>
+              <div style={{ fontSize: "1.5rem", fontWeight: 700, color: "var(--accent-cyan)" }}>🔥 {streak}</div>
+              <div style={{ fontSize: "0.75rem", color: "var(--color-text-muted)" }}>Day Streak</div>
+            </div>
           </div>
         </div>
       </div>
+
+      {/* Continue Previous Work Suggestion */}
+      {continueSuggestion && (
+        <div className="glass-panel" style={{ padding: "16px", display: "flex", alignItems: "center", gap: "16px", border: "1px solid rgba(168, 85, 247, 0.3)", background: "rgba(168, 85, 247, 0.05)" }}>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--accent-purple)" strokeWidth="2">
+            <polyline points="13 17 18 12 13 7"></polyline><polyline points="6 17 11 12 6 7"></polyline>
+          </svg>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: "0.9rem", fontWeight: 600 }}>Continue where you left off?</div>
+            <div style={{ fontSize: "0.8rem", color: "var(--color-text-muted)", marginTop: "4px" }}>
+              "{continueSuggestion.last_message?.substring(0, 80)}{continueSuggestion.last_message?.length > 80 ? "..." : ""}"
+            </div>
+          </div>
+          <span style={{ fontSize: "0.75rem", color: "var(--color-text-muted)" }}>{continueSuggestion.timestamp}</span>
+        </div>
+      )}
+
+      {/* Upcoming Deadlines */}
+      {deadlines.length > 0 && (
+        <div className="glass-panel" style={{ padding: "20px" }}>
+          <h3 style={{ margin: "0 0 16px 0", color: "var(--accent-rose)", fontSize: "1rem", display: "flex", alignItems: "center", gap: "8px" }}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
+            </svg>
+            Upcoming Deadlines
+          </h3>
+          <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+            {deadlines.map((task, idx) => (
+              <div key={idx} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 14px", background: "rgba(255,255,255,0.03)", borderRadius: "10px", border: "1px solid var(--border-subtle)" }}>
+                <div>
+                  <div style={{ fontSize: "0.9rem", fontWeight: 600 }}>{task.title}</div>
+                  <div style={{ fontSize: "0.75rem", color: "var(--color-text-muted)" }}>{task.subject} • Priority: {task.priority}</div>
+                </div>
+                <span style={{ fontSize: "0.8rem", color: "var(--accent-rose)", fontWeight: 600 }}>{task.due_date}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "20px" }}>
         {/* Skills & Knowledge Graph */}

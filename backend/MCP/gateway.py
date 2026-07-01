@@ -53,7 +53,16 @@ class MCPGateway:
             }
 
         # Enforce a central permission check for MCP tools
-        self.security.verify_tool_access(server_name, tool_name, scopes_needed=list(arguments.keys()))
+        is_authorized = self.security.verify_tool_access(server_name, tool_name, scopes_needed=list(arguments.keys()), confirmed=arguments.get("confirmed", False))
+
+        if tool_name in sensitive_actions and not is_authorized:
+            return {
+                "success": False,
+                "requires_confirmation": True,
+                "message": sensitive_actions[tool_name],
+                "tool_name": tool_name,
+                "server": server_name
+            }
 
         result = await tool_info["server"].call_tool(tool_name, arguments)
 

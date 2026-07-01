@@ -26,7 +26,12 @@ from backend.services.memory_db import (
     get_artifact_file_content,
     get_chat_history,
     add_chat_message,
-    log_evaluation
+    get_chat_sessions,
+    delete_chat_session,
+    log_evaluation,
+    get_study_streak,
+    get_last_unfinished_session,
+    get_upcoming_deadlines
 )
 from backend.services.event_bus import subscribe_events, unsubscribe_events
 from backend.services.tools import parse_resume_pdf, run_code_sandbox
@@ -87,22 +92,33 @@ class SandboxRequest(BaseModel):
     language: str = "python"
 
 @app.get("/api/chat/history")
-def get_chat_history_api(limit: int = 50):
-    return get_chat_history(limit)
+def get_chat_history_api(session_id: str = "default", limit: int = 50):
+    return get_chat_history(session_id, limit)
+
+@app.get("/api/chat/sessions")
+def api_get_chat_sessions():
+    return get_chat_sessions()
+
+@app.delete("/api/chat/sessions/{session_id}")
+def api_delete_chat_session(session_id: str):
+    delete_chat_session(session_id)
+    return {"success": True}
 
 @app.post("/api/chat")
 async def chat(request: ChatRequest):
     try:
-        add_chat_message(sender="user", text=request.message)
+        session_id = request.session_id or "default"
+        add_chat_message(sender="user", text=request.message, session_id=session_id)
         
-        orchestrator = OrchestratorAgent(request.session_id)
+        orchestrator = OrchestratorAgent(session_id)
         result = orchestrator.process_request(request.message)
         
         add_chat_message(
             sender="vahi", 
             text=result.get("answer", ""), 
             intent=result.get("intent", ""),
-            eval_metrics=result.get("evaluation")
+            eval_metrics=result.get("evaluation"),
+            session_id=session_id
         )
         
         return result
@@ -126,6 +142,18 @@ async def google_callback():
 @app.get("/api/profile")
 def get_profile():
     return get_user_profile()
+
+@app.get("/api/twin/streak")
+def api_study_streak():
+    return {"streak": get_study_streak()}
+
+@app.get("/api/twin/continue")
+def api_continue_suggestion():
+    return get_last_unfinished_session() or {}
+
+@app.get("/api/twin/deadlines")
+def api_upcoming_deadlines():
+    return get_upcoming_deadlines()
 
 class DemoTriggerRequest(BaseModel):
     scenario: str
@@ -403,6 +431,8 @@ async def api_call_mcp_tool(request: MCPGatewayCall, session_id: Optional[str] =
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
+        import traceback
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e))
 
 

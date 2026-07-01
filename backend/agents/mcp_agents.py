@@ -146,25 +146,14 @@ class YouTubeAgent:
         
     def get_study_music(self, genre="jazz"):
         """Fetches embed codes or URLs for study/relax music playlist."""
-        music_mapping = {
-            "jazz": {
-                "title": "Lofi Jazz study beats",
-                "video_id": "jfKfPfyJRdk", # Example Lofi video
-                "embed_url": "https://www.youtube.com/embed/jfKfPfyJRdk"
-            },
-            "lofi": {
-                "title": "Lofi Hip Hop Radio - Beats to Relax/Study to",
-                "video_id": "5qap5aO4i9A",
-                "embed_url": "https://www.youtube.com/embed/5qap5aO4i9A"
-            },
-            "ambient": {
-                "title": "Deep Focus Ambient Study Music",
-                "video_id": "MTD3gB1bZ5A",
-                "embed_url": "https://www.youtube.com/embed/MTD3gB1bZ5A"
-            }
-        }
+        clean_genre = urllib.parse.quote(genre.lower())
+        query = f"relaxing+{clean_genre}+study+music"
+        embed_url = f"https://www.youtube.com/embed?listType=search&list={query}"
         
-        selected = music_mapping.get(genre.lower(), music_mapping["lofi"])
+        selected = {
+            "title": f"Dynamic {genre.title()} Mix",
+            "embed_url": embed_url
+        }
         
         log_telemetry(
             session_id=self.session_id,

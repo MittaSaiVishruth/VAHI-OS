@@ -124,6 +124,7 @@ def init_db():
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS chat_messages (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
+        session_id TEXT DEFAULT 'default',
         sender TEXT NOT NULL,
         text TEXT NOT NULL,
         intent TEXT,
@@ -131,6 +132,11 @@ def init_db():
         timestamp TEXT NOT NULL
     )
     """)
+    # Graceful migration for existing db
+    try:
+        cursor.execute("ALTER TABLE chat_messages ADD COLUMN session_id TEXT DEFAULT 'default'")
+    except sqlite3.OperationalError:
+        pass
     conn.commit()
     conn.close()
 
@@ -218,6 +224,7 @@ def get_schedules():
 
 # Helper Functions for Telemetry & Observability
 def log_telemetry(session_id, agent_name, action, input_data=None, output_data=None, tokens_used=0, latency_ms=0, error_message=None):
+    session_id = session_id or "system_default"
     conn = get_db_connection()
     cursor = conn.cursor()
     timestamp = datetime.now().isoformat()
@@ -542,23 +549,23 @@ def delete_artifact(artifact_id):
     return True
 
 # Chat History Helpers
-def add_chat_message(sender, text, intent=None, eval_metrics=None):
+def add_chat_message(sender, text, intent=None, eval_metrics=None, session_id="default"):
     conn = get_db_connection()
     cursor = conn.cursor()
     timestamp = datetime.now().isoformat()
     cursor.execute(
-        "INSERT INTO chat_messages (sender, text, intent, eval_metrics, timestamp) VALUES (?, ?, ?, ?, ?)",
-        (sender, text, intent, json.dumps(eval_metrics) if eval_metrics else None, timestamp)
+        "INSERT INTO chat_messages (session_id, sender, text, intent, eval_metrics, timestamp) VALUES (?, ?, ?, ?, ?, ?)",
+        (session_id, sender, text, intent, json.dumps(eval_metrics) if eval_metrics else None, timestamp)
     )
     msg_id = cursor.lastrowid
     conn.commit()
     conn.close()
     return msg_id
 
-def get_chat_history(limit=50):
+def get_chat_history(session_id="default", limit=50):
     conn = get_db_connection()
     cursor = conn.cursor()
-    cursor.execute("SELECT * FROM (SELECT * FROM chat_messages ORDER BY id DESC LIMIT ?) ORDER BY id ASC", (limit,))
+    cursor.execute("SELECT * FROM (SELECT * FROM chat_messages WHERE session_id = ? ORDER BY id DESC LIMIT ?) ORDER BY id ASC", (session_id, limit))
     rows = [dict(r) for r in cursor.fetchall()]
     conn.close()
     for r in rows:
@@ -573,6 +580,79 @@ def get_chat_history(limit=50):
             r['timestamp'] = dt.strftime('%I:%M:%S %p').lstrip('0')
         except:
             pass
+    return rows
+
+def get_chat_sessions():
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT DISTINCT session_id FROM chat_messages ORDER BY id DESC")
+    rows = [dict(r) for r in cursor.fetchall()]
+    conn.close()
+    return rows
+
+def delete_chat_session(session_id):
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM chat_messages WHERE session_id = ?", (session_id,))
+    conn.commit()
+    conn.close()
+    return True
+
+# Digital Twin Helpers
+def get_study_streak():
+    """Count consecutive recent days with at least one chat message."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT DISTINCT DATE(timestamp) as day FROM chat_messages ORDER BY day DESC LIMIT 30")
+    rows = [r['day'] for r in cursor.fetchall()]
+    conn.close()
+    if not rows:
+        return 0
+    streak = 0
+    from datetime import date, timedelta
+    today = date.today()
+    for i, day_str in enumerate(rows):
+        try:
+            d = date.fromisoformat(day_str)
+        except (ValueError, TypeError):
+            break
+        expected = today - timedelta(days=i)
+        if d == expected:
+            streak += 1
+        else:
+            break
+    return streak
+
+def get_last_unfinished_session():
+    """Return the most recent session_id and its last message to suggest continuation."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT session_id, text, timestamp FROM chat_messages
+        WHERE sender = 'user'
+        ORDER BY id DESC LIMIT 1
+    """)
+    row = cursor.fetchone()
+    conn.close()
+    if row:
+        return {
+            "session_id": row["session_id"],
+            "last_message": row["text"],
+            "timestamp": row["timestamp"]
+        }
+    return None
+
+def get_upcoming_deadlines(limit=5):
+    """Return tasks with upcoming due dates."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT * FROM tasks
+        WHERE completed = 0 AND due_date IS NOT NULL AND due_date >= DATE('now')
+        ORDER BY due_date ASC LIMIT ?
+    """, (limit,))
+    rows = [dict(r) for r in cursor.fetchall()]
+    conn.close()
     return rows
 
 # Initialize DB when imported or run

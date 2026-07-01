@@ -15,7 +15,7 @@ export default function AgentFlowVisualizer({ trace }) {
     if (!node) return { sender: "Unknown", receiver: "Unknown", action: "unknown" };
     return {
       sender: node.sender || node.agent || "User",
-      receiver: node.receiver || node.agent || node.target || "Orchestrator",
+      receiver: node.receiver || node.details?.target_agent || node.agent || node.target || "Orchestrator",
       action: node.action || node.details?.action || node.type || "Execute",
     };
   };

@@ -8,6 +8,8 @@ export default function ChatInterface({ activeSessionId, onNewResponse, onProfil
       timestamp: new Date().toLocaleTimeString(),
     },
   ]);
+  const [currentSessionId, setCurrentSessionId] = useState(activeSessionId);
+  const [sessions, setSessions] = useState([]);
   const [input, setInput] = useState("");
   const [isRecording, setIsRecording] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -19,19 +21,34 @@ export default function ChatInterface({ activeSessionId, onNewResponse, onProfil
   useEffect(() => {
     const fetchHistory = async () => {
       try {
-        const res = await fetch(`${backendUrl}/api/chat/history`);
+        const res = await fetch(`${backendUrl}/api/chat/history?session_id=${currentSessionId}`);
         if (res.ok) {
           const history = await res.json();
           if (history && history.length > 0) {
             setMessages(history);
+          } else {
+            setMessages([{ sender: "system", text: "Welcome to VAHI OS. This is a new session.", timestamp: new Date().toLocaleTimeString() }]);
           }
         }
       } catch (err) {
         console.error("Failed to load chat history:", err);
       }
     };
+    
+    const fetchSessions = async () => {
+      try {
+        const res = await fetch(`${backendUrl}/api/chat/sessions`);
+        if (res.ok) {
+          setSessions(await res.json());
+        }
+      } catch (err) {
+        console.error("Failed to load sessions:", err);
+      }
+    };
+
     fetchHistory();
-  }, [backendUrl]);
+    fetchSessions();
+  }, [backendUrl, currentSessionId]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -41,7 +58,8 @@ export default function ChatInterface({ activeSessionId, onNewResponse, onProfil
   const handleVoiceToggle = () => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      alert("Web Speech API is not supported in this browser. Please try Chrome, Edge, or Safari.");
+      setAlertInfo("Your browser does not support the Web Speech API. Please type your message or try Chrome/Edge.");
+      setTimeout(() => setAlertInfo(null), 5000);
       return;
     }
 
@@ -77,6 +95,37 @@ export default function ChatInterface({ activeSessionId, onNewResponse, onProfil
     recognition.start();
   };
 
+  const fetchWithRetry = async (url, options, maxRetries = 2) => {
+    for (let i = 0; i <= maxRetries; i++) {
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 60000); // 60s timeout
+        options.signal = controller.signal;
+        
+        const response = await fetch(url, options);
+        clearTimeout(timeoutId);
+        
+        if (!response.ok) {
+           if (response.status >= 500 && i < maxRetries) {
+             console.warn(`Server error ${response.status}, retrying...`);
+             await new Promise(r => setTimeout(r, 1000 * (i + 1)));
+             continue;
+           }
+           throw new Error(`Server returned status: ${response.status}`);
+        }
+        return response;
+      } catch (err) {
+        if (err.name === 'AbortError') {
+          if (i === maxRetries) throw new Error('Request timed out. The AI took too long to respond.');
+        } else if (i === maxRetries) {
+          throw err;
+        }
+        console.warn(`Fetch failed, retrying... (${i + 1}/${maxRetries})`);
+        await new Promise(r => setTimeout(r, 1000 * (i + 1)));
+      }
+    }
+  };
+
   const handleSend = async (e) => {
     if (e) e.preventDefault();
     if (!input.trim()) return;
@@ -92,12 +141,12 @@ export default function ChatInterface({ activeSessionId, onNewResponse, onProfil
     setIsTyping(true);
 
     try {
-      const response = await fetch(`${backendUrl}/api/chat`, {
+      const response = await fetchWithRetry(`${backendUrl}/api/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           message: userText,
-          session_id: activeSessionId,
+          session_id: currentSessionId,
         }),
       });
       
@@ -125,11 +174,15 @@ export default function ChatInterface({ activeSessionId, onNewResponse, onProfil
       if (onNewResponse) {
         onNewResponse(data);
       }
+      
+      // Refresh sessions to show the newly used session if it wasn't there
+      fetch(`${backendUrl}/api/chat/sessions`).then(r => r.json()).then(setSessions).catch(() => {});
     } catch (err) {
       console.error("Chat error:", err);
+      const errorMsg = err.message || "Error: Could not connect to backend server. Make sure the FastAPI service is running.";
       setMessages((prev) => [
         ...prev,
-        { sender: "vahi", text: "Error: Could not connect to backend server. Make sure the FastAPI service is running.", timestamp: new Date().toLocaleTimeString() },
+        { sender: "vahi", text: `⚠️ ${errorMsg}`, timestamp: new Date().toLocaleTimeString() },
       ]);
     } finally {
       setIsTyping(false);
@@ -195,9 +248,65 @@ export default function ChatInterface({ activeSessionId, onNewResponse, onProfil
     }
   };
 
+  const handleNewSession = () => {
+    setCurrentSessionId("vahi_session_" + Math.random().toString(36).substring(2, 9));
+  };
+
+  const handleDeleteSession = async (sessId) => {
+    try {
+      await fetch(`${backendUrl}/api/chat/sessions/${sessId}`, { method: "DELETE" });
+      setSessions(prev => prev.filter(s => s.session_id !== sessId));
+      if (currentSessionId === sessId) {
+        handleNewSession();
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", gap: "16px" }}>
-      {/* Alarm Alert for Security Filters */}
+    <div style={{ display: "flex", flexDirection: "row", height: "100%", gap: "16px" }}>
+      {/* Sessions Sidebar */}
+      <div className="glass-panel" style={{ width: "250px", display: "flex", flexDirection: "column", gap: "12px", padding: "16px" }}>
+        <button onClick={handleNewSession} className="glow-btn" style={{ width: "100%", justifyContent: "center" }}>
+          + New Chat
+        </button>
+        <div style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: "8px" }}>
+          {sessions.map((sess, idx) => (
+            <div 
+              key={idx} 
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                padding: "8px 12px",
+                background: currentSessionId === sess.session_id ? "rgba(168, 85, 247, 0.15)" : "rgba(255, 255, 255, 0.03)",
+                border: currentSessionId === sess.session_id ? "1px solid var(--accent-purple)" : "1px solid transparent",
+                borderRadius: "8px",
+                cursor: "pointer",
+                fontSize: "0.85rem",
+                color: currentSessionId === sess.session_id ? "#fff" : "var(--color-text-muted)"
+              }}
+              onClick={() => setCurrentSessionId(sess.session_id)}
+            >
+              <div style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {sess.session_id}
+              </div>
+              <button 
+                onClick={(e) => { e.stopPropagation(); handleDeleteSession(sess.session_id); }}
+                style={{ background: "transparent", border: "none", color: "var(--accent-rose)", cursor: "pointer", padding: "4px" }}
+                title="Delete Session"
+              >
+                ✕
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Main Chat Area */}
+      <div style={{ display: "flex", flexDirection: "column", flex: 1, height: "100%", gap: "16px" }}>
+        {/* Alarm Alert for Security Filters */}
       {alertInfo && (
         <div style={{
           background: "rgba(244, 63, 94, 0.15)",
@@ -429,6 +538,7 @@ export default function ChatInterface({ activeSessionId, onNewResponse, onProfil
             Extracts academic skills and updates long-term memory dynamically
           </div>
         </label>
+      </div>
       </div>
     </div>
   );

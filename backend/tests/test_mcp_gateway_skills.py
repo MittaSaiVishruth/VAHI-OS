@@ -37,9 +37,10 @@ class TestMCPGatewayAndSkillsAPI(unittest.TestCase):
         res = client.post("/api/mcp/call", json=payload)
         self.assertEqual(res.status_code, 200)
         data = res.json()
-        self.assertTrue(data.get("success"))
-        self.assertEqual(data.get("query"), "python programming")
-        self.assertIn("results", data)
+        result_data = data.get("result", data)
+        self.assertTrue(result_data.get("success"))
+        self.assertEqual(result_data.get("query"), "python programming")
+        self.assertIn("results", result_data)
 
     def test_list_skills_endpoint(self):
         res = client.get("/api/skills")

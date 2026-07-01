@@ -106,7 +106,7 @@ class TestVAHIOSBackend(unittest.TestCase):
         # Relax query classification check
         res_relax = orchestrator.process_request("play lofi study beats music on youtube")
         self.assertEqual(res_relax["intent"], "relax")
-        self.assertIn("Lofi Hip Hop Radio", res_relax["answer"])
+        self.assertIn("Dynamic Lofi Mix", res_relax["answer"])
 
 if __name__ == "__main__":
     unittest.main()
