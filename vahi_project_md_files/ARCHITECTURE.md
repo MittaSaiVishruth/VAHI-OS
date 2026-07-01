@@ -27,6 +27,12 @@
 - Auth: OAuth for Gmail, Calendar, GitHub
 - Deployment: Cloud Run or similar container platform
 
+## Google ADK Integration
+To comply with the Google Agentic ADK patterns while preserving our robust custom tools and observability logic:
+- Core agents (`OrchestratorAgent`, `PlannerAgent`, `MemoryAgent`) are wrapped in ADK-compliant classes inside `backend/adk/`.
+- The `ADKRunner` serves as the primary entry point in `main.py`, seamlessly delegating to the `ADKRootAgent`.
+- This ensures all existing UI streaming, security policies, and memory extractions remain functional, while standardizing the invocation pipeline to match ADK requirements.
+
 ## Notes
 - Keep agents small and composable.
 - Keep tool access explicit.

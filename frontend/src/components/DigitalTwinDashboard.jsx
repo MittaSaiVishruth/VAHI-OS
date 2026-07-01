@@ -7,17 +7,19 @@ export default function DigitalTwinDashboard({ backendUrl = "http://localhost:80
   const [streak, setStreak] = useState(0);
   const [deadlines, setDeadlines] = useState([]);
   const [continueSuggestion, setContinueSuggestion] = useState(null);
+  const [weakTopics, setWeakTopics] = useState([]);
 
   useEffect(() => {
     const fetchTwinData = async () => {
       try {
-        const [profileRes, tasksRes, artifactsRes, streakRes, deadlinesRes, continueRes] = await Promise.all([
+        const [profileRes, tasksRes, artifactsRes, streakRes, deadlinesRes, continueRes, weakTopicsRes] = await Promise.all([
           fetch(`${backendUrl}/api/profile`),
           fetch(`${backendUrl}/api/tasks`),
           fetch(`${backendUrl}/api/artifacts?limit=10`),
           fetch(`${backendUrl}/api/twin/streak`),
           fetch(`${backendUrl}/api/twin/deadlines`),
-          fetch(`${backendUrl}/api/twin/continue`)
+          fetch(`${backendUrl}/api/twin/continue`),
+          fetch(`${backendUrl}/api/twin/weak_topics`)
         ]);
 
         if (profileRes.ok) setProfile(await profileRes.json());
@@ -26,6 +28,7 @@ export default function DigitalTwinDashboard({ backendUrl = "http://localhost:80
         if (streakRes.ok) { const d = await streakRes.json(); setStreak(d.streak || 0); }
         if (deadlinesRes.ok) setDeadlines(await deadlinesRes.json());
         if (continueRes.ok) { const d = await continueRes.json(); if (d.session_id) setContinueSuggestion(d); }
+        if (weakTopicsRes.ok) setWeakTopics(await weakTopicsRes.json());
       } catch (err) {
         console.error("Failed to load Digital Twin data:", err);
       }
@@ -184,6 +187,17 @@ export default function DigitalTwinDashboard({ backendUrl = "http://localhost:80
               {courses.map((course, idx) => (
                 <span key={idx} style={{ border: "1px solid var(--border-subtle)", padding: "4px 10px", borderRadius: "6px", fontSize: "0.8rem", color: "var(--color-text-muted)" }}>
                   {course}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ marginBottom: "16px" }}>
+            <div style={{ fontSize: "0.85rem", color: "var(--color-text-muted)", marginBottom: "8px" }}>Weak Topics (Needs Focus)</div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+              {weakTopics.map((topic, idx) => (
+                <span key={idx} style={{ background: "rgba(244, 63, 94, 0.1)", color: "var(--accent-rose)", padding: "4px 10px", borderRadius: "6px", fontSize: "0.8rem", border: "1px solid rgba(244, 63, 94, 0.2)" }}>
+                  {topic}
                 </span>
               ))}
             </div>

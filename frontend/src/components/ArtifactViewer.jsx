@@ -39,11 +39,11 @@ export default function ArtifactViewer({ artifact, onClose }) {
         <div>Timestamp: {new Date(artifact.timestamp).toLocaleString()}</div>
         <div style={{ marginTop: "12px" }}>
           {content ? (
-            <pre style={{ whiteSpace: "pre-wrap" }}>
+            <pre style={{ whiteSpace: "pre-wrap", background: "#1e1e1e", padding: "16px", borderRadius: "8px", border: "1px solid #333", color: "#d4d4d4", fontFamily: "monospace", overflowX: "auto" }}>
               {content.content || JSON.stringify(content.metadata || artifact.metadata || {}, null, 2) || artifact.title}
             </pre>
           ) : (
-            <pre style={{ whiteSpace: "pre-wrap" }}>{artifact.title}</pre>
+            <pre style={{ whiteSpace: "pre-wrap", background: "#1e1e1e", padding: "16px", borderRadius: "8px", border: "1px solid #333", color: "#d4d4d4", fontFamily: "monospace", overflowX: "auto" }}>{artifact.title}</pre>
           )}
         </div>
       </div>

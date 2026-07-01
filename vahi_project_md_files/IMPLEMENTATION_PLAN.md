@@ -150,6 +150,32 @@
 
 ---
 
+## Sprint 16 — Google ADK Integration (Priority CRITICAL) ✅
+
+| Task | Status |
+|------|--------|
+| Create `backend/adk/root_agent.py` | ✅ |
+| Create `backend/adk/planner_agent.py` | ✅ |
+| Create `backend/adk/memory_agent.py` | ✅ |
+| Create `backend/adk/runner.py` | ✅ |
+| Update `backend/main.py` to route via ADK | ✅ |
+| Update Documentation | ✅ |
+
+**Files:** `backend/adk/*.py`, `main.py`, `vahi_project_md_files/ARCHITECTURE.md`
+
+---
+
+## Sprint 17 — Final Judge Simulation (Priority CRITICAL) ✅
+
+| Task | Status |
+|------|--------|
+| Run automated judge evaluation script | ✅ |
+| Generate final compliance report | ✅ |
+
+**Files:** `backend/tests/judge_simulation.py`, `REPORT.md`
+
+---
+
 ## Success Criteria
 
 Before submission ensure:
@@ -166,3 +192,105 @@ Before submission ensure:
 - [ ] Cloud Run deployment successful
 - [ ] Documentation complete
 - [ ] Demo script rehearsed
+
+## Sprint 16 — Google ADK Integration ⬜
+
+| Task | Status |
+|------|--------|
+| Read `MASTER_PROMPT.md` and `UPDATE_v3.md` before implementation | ⬜ |
+| Perform ADK compatibility audit | ⬜ |
+| Create dedicated `backend/adk/` package | ⬜ |
+| Implement ADK Root Agent (Orchestrator) | ⬜ |
+| Implement ADK Planner Agent | ⬜ |
+| Implement ADK Memory Agent | ⬜ |
+| Integrate ADK Runner with existing FastAPI backend | ⬜ |
+| Keep existing APIs unchanged | ⬜ |
+| Preserve existing Security, Evaluation, MCP Gateway, Artifacts, Digital Twin and Observatory implementations | ⬜ |
+| Ensure existing frontend continues to work without modification | ⬜ |
+| Verify `adk web` launches successfully | ⬜ |
+| Verify Root Agent, Planner and Memory appear in ADK Web UI | ⬜ |
+| Verify agent workflow can be inspected from ADK | ⬜ |
+| Verify requests route from ADK → Existing VAHI Agent Platform | ⬜ |
+| Update architecture diagrams to include ADK layer | ⬜ |
+| Update `ARCHITECTURE.md` with ADK integration details | ⬜ |
+| Update `README.md` with ADK setup and execution instructions | ⬜ |
+| Document what components use ADK and what remains custom | ⬜ |
+| Verify backend starts successfully after integration | ⬜ |
+| Verify frontend builds successfully | ⬜ |
+| Ensure no regressions in existing functionality | ⬜ |
+| Generate implementation report (Modified Files, ADK Status, Remaining Work) | ⬜ |
+
+**Acceptance Criteria**
+
+- ADK Root Agent implemented.
+- Planner Agent implemented.
+- Memory Agent implemented.
+- Existing FastAPI APIs remain unchanged.
+- Existing frontend remains fully functional.
+- `adk web` successfully visualizes the Root Agent, Planner and Memory workflow.
+- Existing custom VAHI architecture is preserved.
+- Documentation updated to explain the hybrid ADK architecture.
+
+**Files (Expected)**
+
+- `backend/adk/root_agent.py`
+- `backend/adk/planner_agent.py`
+- `backend/adk/memory_agent.py`
+- `backend/adk/runner.py`
+- `backend/adk/__init__.py`
+- `backend/main.py` *(or equivalent FastAPI entrypoint)*
+- `backend/agents/orchestrator.py`
+- `backend/agents/memory.py`
+- `backend/agents/planner.py`
+- `requirements.txt`
+- `README.md`
+- `vahi_project_md_files/ARCHITECTURE.md`
+- `vahi_project_md_files/DEPLOYMENT.md`
+
+SPRINT 17
+Judge Simulation
+
+Act as a Google × Kaggle judge.
+
+Evaluate
+
+• Architecture
+• ADK
+• MCP
+• Security
+• Evaluation
+• Memory
+• Digital Twin
+• Explainability
+• Deployability
+• Documentation
+• Demo readiness
+• Repository professionalism
+
+Identify weaknesses.
+
+Fix anything that can be fixed automatically.
+
+ENGINEERING REQUIREMENTS
+
+Every implementation must be:
+
+Production ready
+
+Reusable
+
+Modular
+
+Well documented
+
+Consistent
+
+Maintainable
+
+Avoid
+
+• TODO placeholders
+• fake metrics
+• hardcoded values
+• duplicated code
+• dead code

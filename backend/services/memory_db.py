@@ -655,6 +655,14 @@ def get_upcoming_deadlines(limit=5):
     conn.close()
     return rows
 
+def get_weak_topics():
+    """Return weak topics for the user. (Mocked for demonstration)."""
+    profile = get_user_profile()
+    if profile and profile.get("major") == "Computer Science":
+        return ["Dynamic Programming", "Calculus II", "Operating Systems Concurrency"]
+    return ["Time Management", "Advanced Mathematics"]
+
+
 # Initialize DB when imported or run
 if __name__ == "__main__":
     init_db()

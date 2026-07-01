@@ -7,6 +7,7 @@ import ArtifactsDashboard from "./components/ArtifactsDashboard";
 import AgentFlowVisualizer from "./components/AgentFlowVisualizer";
 import CodeWorkspace from "./components/CodeWorkspace";
 import DigitalTwinDashboard from "./components/DigitalTwinDashboard";
+import KnowledgeDashboard from "./components/KnowledgeDashboard";
 
 const BACKEND_URL = "http://localhost:8000";
 
@@ -131,6 +132,18 @@ export default function App() {
           </button>
 
           <button
+            onClick={() => setActiveTab("knowledge")}
+            className={activeTab === "knowledge" ? "glow-btn" : "glow-btn-outline"}
+            style={{ width: "100%", justifyContent: "flex-start", padding: "12px 16px" }}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+            </svg>
+            <span>Knowledge</span>
+          </button>
+
+          <button
             onClick={() => setActiveTab("artifacts")}
             className={activeTab === "artifacts" ? "glow-btn" : "glow-btn-outline"}
             style={{ width: "100%", justifyContent: "flex-start", padding: "12px 16px" }}
@@ -221,6 +234,10 @@ export default function App() {
 
         {activeTab === "observatory" && (
           <ObservatoryDashboard />
+        )}
+
+        {activeTab === "knowledge" && (
+          <KnowledgeDashboard backendUrl={BACKEND_URL} />
         )}
 
         {activeTab === "artifacts" && (

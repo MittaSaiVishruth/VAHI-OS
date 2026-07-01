@@ -27,6 +27,22 @@ export default function ChatInterface({ activeSessionId, onNewResponse, onProfil
           if (history && history.length > 0) {
             setMessages(history);
           } else {
+            // Fetch continue suggestion if history is empty
+            try {
+              const continueRes = await fetch(`${backendUrl}/api/twin/continue`);
+              if (continueRes.ok) {
+                const suggestion = await continueRes.json();
+                if (suggestion && suggestion.last_message) {
+                  setMessages([{ 
+                    sender: "system", 
+                    text: `Welcome back to VAHI OS. Would you like to continue your previous work: "${suggestion.last_message}"?`, 
+                    timestamp: new Date().toLocaleTimeString() 
+                  }]);
+                  return;
+                }
+              }
+            } catch(e) { console.error(e); }
+            
             setMessages([{ sender: "system", text: "Welcome to VAHI OS. This is a new session.", timestamp: new Date().toLocaleTimeString() }]);
           }
         }
@@ -378,7 +394,23 @@ export default function ChatInterface({ activeSessionId, onNewResponse, onProfil
               fontSize: "0.95rem",
               lineHeight: "1.5"
             }} className="markdown-content">
-              {m.text}
+              {m.text.split(/(\[Source:[^\]]+\])/g).map((part, i) => 
+                part.startsWith("[Source:") ? (
+                  <span key={i} style={{ 
+                    background: "rgba(6, 182, 212, 0.15)", 
+                    color: "var(--accent-cyan)", 
+                    padding: "2px 6px", 
+                    borderRadius: "4px", 
+                    fontSize: "0.8rem", 
+                    fontWeight: 600, 
+                    marginLeft: "4px" 
+                  }}>
+                    {part.replace("[Source:", "").replace("]", "").trim()}
+                  </span>
+                ) : (
+                  part
+                )
+              )}
 
               {/* Evaluation score chips inside responses */}
               {m.eval_metrics && (

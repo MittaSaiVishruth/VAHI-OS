@@ -31,18 +31,22 @@ from backend.services.memory_db import (
     log_evaluation,
     get_study_streak,
     get_last_unfinished_session,
-    get_upcoming_deadlines
+    get_upcoming_deadlines,
+    get_weak_topics
 )
 from backend.services.event_bus import subscribe_events, unsubscribe_events
 from backend.services.tools import parse_resume_pdf, run_code_sandbox
 from backend.services.file_safety import safe_list_files, get_artifact_dir
 from backend.services.skill_loader import list_skills, get_skill
 from backend.agents.orchestrator import OrchestratorAgent
+from backend.adk.runner import ADKRunner
 from backend.mcp.filesystem import FilesystemMCPServer
 from backend.mcp.github import GitHubMCPServer
 from backend.mcp.search import SearchMCPServer
 from backend.mcp.youtube import YouTubeMCPServer
 from backend.mcp.local_knowledge import LocalKnowledgeMCPServer
+from backend.mcp.gmail import GmailMCPServer
+from backend.mcp.calendar import CalendarMCPServer
 from backend.mcp.gateway import MCPGateway
 from fastapi.responses import StreamingResponse, FileResponse
 
@@ -59,6 +63,8 @@ def build_mcp_gateway(session_id: Optional[str] = None) -> MCPGateway:
             "search": SearchMCPServer(session_id=session_id),
             "youtube": YouTubeMCPServer(session_id=session_id),
             "local_knowledge": LocalKnowledgeMCPServer(session_id=session_id),
+            "gmail": GmailMCPServer(session_id=session_id),
+            "calendar": CalendarMCPServer(session_id=session_id),
         },
         session_id=session_id,
     )
@@ -71,6 +77,14 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.get("/healthz")
+def health_check():
+    return {"status": "healthy"}
+
+@app.get("/readyz")
+def readiness_check():
+    return {"status": "ready"}
 
 # Initialize Database on App Startup
 @app.on_event("startup")
@@ -110,8 +124,8 @@ async def chat(request: ChatRequest):
         session_id = request.session_id or "default"
         add_chat_message(sender="user", text=request.message, session_id=session_id)
         
-        orchestrator = OrchestratorAgent(session_id)
-        result = orchestrator.process_request(request.message)
+        runner = ADKRunner(session_id)
+        result = runner.run(request.message)
         
         add_chat_message(
             sender="vahi", 
@@ -154,6 +168,10 @@ def api_continue_suggestion():
 @app.get("/api/twin/deadlines")
 def api_upcoming_deadlines():
     return get_upcoming_deadlines()
+
+@app.get("/api/twin/weak_topics")
+def api_weak_topics():
+    return get_weak_topics()
 
 class DemoTriggerRequest(BaseModel):
     scenario: str
@@ -244,6 +262,31 @@ async def upload_resume(file: UploadFile = File(...)):
     finally:
         if os.path.exists(temp_path):
             os.remove(temp_path)
+
+@app.post("/api/knowledge/upload")
+async def upload_knowledge(file: UploadFile = File(...)):
+    """Uploads a PDF, TXT, or MD document into the local knowledge MCP server."""
+    temp_path = os.path.join(os.getcwd(), f"temp_knowledge_{file.filename}")
+    try:
+        with open(temp_path, "wb") as buffer:
+            buffer.write(await file.read())
+            
+        mcp = LocalKnowledgeMCPServer(session_id="system_upload")
+        result = await mcp.call_tool("ingest_document", {
+            "source_name": file.filename,
+            "file_path": temp_path
+        })
+        
+        if "error" in result:
+            raise HTTPException(status_code=400, detail=result["error"])
+            
+        return result
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        if os.path.exists(temp_path):
+            os.remove(temp_path)
+
 
 @app.get("/api/tasks")
 def get_student_tasks(completed: Optional[bool] = None):
