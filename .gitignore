@@ -1,0 +1,1 @@
+# Node runtime binaries (bundled)\nnode-v20.*\nnode-v22.*\n\n# Node modules\nnode_modules/\n\n# Logs\nlogs\n*.log\nnpm-debug.log*\nyarn-debug.log*\nyarn-error.log*\npnpm-debug.log*\nlerna-debug.log*\n\n# Build artifacts\n/dist\n/dist-ssr\n\n# Environment files\n.env\n
