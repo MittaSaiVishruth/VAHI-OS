@@ -25,9 +25,9 @@ Unlike traditional AI assistants, VAHI OS:
 
 ---
 
-# ✨ Features
+# Features
 
-## 🤖 Multi-Agent Architecture
+## Multi-Agent Architecture
 
 - Root Orchestrator
 - Planner Agent
@@ -40,7 +40,7 @@ Unlike traditional AI assistants, VAHI OS:
 
 ---
 
-## 🧠 Persistent Memory
+## Persistent Memory
 
 - Long-term memory
 - Conversation history
@@ -50,7 +50,7 @@ Unlike traditional AI assistants, VAHI OS:
 
 ---
 
-## 🔌 MCP Integration
+## MCP Integration
 
 Supports secure external tool access through MCP.
 
@@ -63,7 +63,7 @@ Current integrations include:
 
 ---
 
-## 📊 Explainability & Observatory
+## Explainability & Observatory
 
 Every execution is fully traceable.
 
@@ -77,7 +77,7 @@ Users can inspect:
 
 ---
 
-## 📂 Artifact Workspace
+## Artifact Workspace
 
 Generate and manage:
 
@@ -91,7 +91,7 @@ Artifacts can be previewed, downloaded, and reused.
 
 ---
 
-## 🔒 Security
+## Security
 
 Built-in protection against:
 
@@ -104,7 +104,7 @@ Security events are recorded and displayed in the dashboard.
 
 ---
 
-## 📈 Evaluation
+## Evaluation
 
 Every response is evaluated using backend-generated metrics:
 
@@ -117,7 +117,7 @@ Every response is evaluated using backend-generated metrics:
 
 ---
 
-# 🏗️ Architecture
+# Architecture
 
 ```
                 User
@@ -149,7 +149,7 @@ Research      Coding         Assignment
 
 ---
 
-# 🛠️ Technology Stack
+# Technology Stack
 
 ### Frontend
 
@@ -180,7 +180,7 @@ Research      Coding         Assignment
 
 ---
 
-# 📁 Repository Structure
+# Repository Structure
 
 ```
 backend/
@@ -194,14 +194,14 @@ README.md
 
 ---
 
-# 🚀 Getting Started
+# Getting Started
 
 ## Prerequisites
 
 - Python 3.11+
 - Node.js 22+
 
-# 📚 Documentation
+# Documentation
 
 Project documentation is organized under:
 
@@ -223,7 +223,7 @@ implementation/
 planning/
 ```
 
-# 🏆 Competition
+# Competition
 
 This project was developed for the **Google × Kaggle Vibecoding Agents Capstone**.
 
@@ -231,15 +231,7 @@ Submission Track:
 
 **Concierge Agents**
 
----
-
-# 📄 License
-
-MIT License
-
----
-
-# ⭐ Acknowledgements
+# Acknowledgements
 
 - Google Agent Development Kit (ADK)
 - Google Gemini
