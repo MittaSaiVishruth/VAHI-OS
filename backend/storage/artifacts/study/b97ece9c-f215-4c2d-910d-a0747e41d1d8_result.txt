@@ -1,0 +1,9 @@
+### Study Plan: General - prepare me for stats midterm
+            
+**Goal**: Complete midterm review by 2026-07-13.
+**Estimated Study Time**: 2.0 Hours.
+
+#### Topic Decomposition:
+1. **Fundamentals Review** (1.0 hr): Cover basic formulas, notation, and lecture slides.
+2. **Practice Problems** (1.5 hrs): Solve textbook problem set and past exams.
+3. **Weak Areas Mock Test** (0.5 hr): Run timed mock quiz on key concepts.
