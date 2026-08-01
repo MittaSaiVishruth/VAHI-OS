@@ -1,0 +1,40 @@
+{
+  "petName": "Ajmeri",
+  "spriteSettings": {
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "scaleFactor": 1.0, 
+    "chromaKey": "#00FF00"
+  },
+  "movement": {
+    "runSpeed": 60,
+    "idleDurationRange": [3000, 7000],
+    "walkDurationRange": [2000, 5000]
+  },
+  "animations": {
+    "idle": {
+      "sheet": "idle_sheet.png",
+      "frameCount": 12,
+      "grid": [2, 6],
+      "frameRate": 8
+    },
+    "run_right": {
+      "sheet": "walk_sheet.png",
+      "frameCount": 12,
+      "grid": [2, 6],
+      "frameRate": 12
+    },
+    "sleeping": {
+      "sheet": "Sleeping.png",
+      "frameCount": 12,
+      "grid": [2, 6],
+      "frameRate": 6
+    },
+    "typing": {
+      "sheet": "Typing.png",
+      "frameCount": 12,
+      "grid": [2, 6],
+      "frameRate": 10
+    }
+  }
+}
